@@ -51,10 +51,12 @@ export function Mantenimiento() {
   const peso = (o: Orden) => (esp && !esp.includes(o.especialidad) ? 10 : 0) + ["critica", "alta", "media", "baja"].indexOf(o.prioridad);
   const lista = (ordenes ?? []).filter((o) => cumple(o, filtro) && (!buscar || `${o.codigo} ${o.titulo} ${o.equipo}`.toLowerCase().includes(buscar.toLowerCase()))).sort((a, b) => (filtro === "abierta" ? peso(a) - peso(b) : 0));
   const n = (f: Filtro) => (ordenes ?? []).filter((o) => cumple(o, f)).length;
+  // siguiente paso sugerido: la orden en ejecución de la persona, si no la más urgente de la lista visible
+  const siguiente = (ordenes ?? []).find((o) => o.asignadoAId === usuario?.id && o.estado === "en_curso") ?? lista[0];
   useEffect(() => { if (ordenes && filtro === "mias" && n("mias") === 0) setFiltro("abierta"); if (ordenes && filtro === "por_verificar" && n("por_verificar") === 0) setFiltro(n("mias") ? "mias" : "abierta"); }, [ordenes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="grid h-[calc(100dvh-112px)] min-h-[560px] gap-4 lg:grid-cols-[352px_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-136px)] min-h-[560px] gap-4 lg:grid-cols-[376px_minmax(0,1fr)]">
       <div className="flex min-h-0 flex-col">
         <h1 className="t-pantalla">Órdenes de trabajo</h1>
         <p className="mb-3 mt-0.5 text-[12.5px] text-gris">{firma ? "Firme las liberaciones que le corresponden. También puede ejecutar las órdenes asignadas a usted." : "Tome una orden, bloquee el equipo, diagnostique, intervenga, pruebe y pida la liberación."}</p>
@@ -67,7 +69,7 @@ export function Mantenimiento() {
           ))}
         </div>
         <label className="relative mb-2.5 block"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-gris" /><Entrada value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar orden o equipo" className="pl-8" aria-label="Buscar orden o equipo" /></label>
-        <ul className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1 pb-2">
+        <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1 pb-2">
           {isError && <li><EstadoVista tipo="error" compacto texto="No se pudieron cargar las órdenes." accion={<Boton tam="s" variante="contorno" onClick={() => void refetch()}>Reintentar</Boton>} /></li>}
           {!ordenes && !isError && [0, 1, 2, 3].map((i) => <Esqueleto key={i} className="h-[74px]" />)}
           {ordenes && lista.length === 0 && <li className="rounded-md border border-dashed border-linea p-6 text-center text-[12.5px] text-gris">{buscar ? `Sin órdenes que coincidan con «${buscar}».` : "No hay órdenes en esta bandeja."}</li>}
@@ -90,7 +92,9 @@ export function Mantenimiento() {
         <AnimatePresence mode="wait">
           {sel ? <Flujo key={sel} id={Number(sel)} /> : (
             <motion.div key="vacio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid h-full place-items-center p-10">
-              <EstadoVista tipo="vacio" titulo="Elija una orden" texto="El flujo lo guía: revisar, bloquear con LOTO, diagnosticar, intervenir con repuestos y herramientas, probar y pedir la liberación por etapas." />
+              <EstadoVista tipo="vacio" titulo={siguiente ? "Siguiente paso" : "Elija una orden"}
+                texto={siguiente ? `${siguiente.estado === "en_curso" ? "Continúe" : siguiente.estado === "por_verificar" ? "Revise y firme" : "Abra"} la orden ${siguiente.codigo} · ${siguiente.equipo}: ${siguiente.titulo}. El flujo lo guía paso a paso: revisar, bloquear con LOTO, diagnosticar, intervenir, probar y pedir la liberación.` : "Elija una orden de la lista. El flujo lo guía: revisar, bloquear con LOTO, diagnosticar, intervenir con repuestos y herramientas, probar y pedir la liberación por etapas."}
+                accion={siguiente ? <Boton variante="acento" tam="l" onClick={() => ir(`/mantenimiento?orden=${siguiente.id}`)}>Abrir {siguiente.codigo}<ArrowRight className="size-4" /></Boton> : undefined} />
             </motion.div>
           )}
         </AnimatePresence>

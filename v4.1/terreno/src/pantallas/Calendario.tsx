@@ -85,9 +85,9 @@ export function PlanificacionMantenimiento() {
   const tecsFiltrados = (tecnicos.data ?? []).filter((t) => (!filtroTec || t.id === filtroTec) && (!filtroEsp || !ESPECIALIDAD_CARGO[t.cargoId] || ESPECIALIDAD_CARGO[t.cargoId].includes(filtroEsp)));
 
   return (
-    <div className="grid h-[calc(100dvh-112px)] min-h-[560px] grid-rows-[auto_minmax(0,1fr)] gap-3">
+    <div className="grid h-[calc(100dvh-136px)] min-h-[560px] grid-rows-[auto_minmax(0,1fr)] gap-3">
       <header className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto min-w-0"><h1 className="t-pantalla">Planificación de mantenimiento</h1><p className="text-[12.5px] text-gris">Arrastre una orden al calendario para asignarla; arrastre un bloque para reprogramarlo o estire su borde para cambiar la duración. La disponibilidad se revisa en el servidor.</p></div>
+        <div className="mr-auto min-w-0"><h1 className="t-pantalla">Calendario y asignación</h1><p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">Arrastre una orden al calendario para asignarla; arrastre un bloque para reprogramarlo o estire su borde para cambiar la duración. La disponibilidad se revisa en el servidor.</p></div>
       </header>
       <div className="grid min-h-0 gap-3 lg:grid-cols-[272px_minmax(0,1fr)]">
         {/* pendientes de programación */}

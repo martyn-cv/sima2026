@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { usePlanta } from "../lib/planta";
 import { ir } from "../ruta";
+import { MiJornada, MisIndicadores } from "./Rol";
 
 interface Alarma { id: number; equipo: string; equipoNombre: string; nivel: string; mensaje: string; inicio: string; fin?: string | null; reconocidaPor?: string | null; simulado?: boolean }
 interface Habil { id: number; nombre: string; fechaObtencion: string; vence: string; dias: number; estado: string }
@@ -41,13 +42,17 @@ export function MiCargo() {
   const c = cargos.data?.find((x) => x.id === (usuario as Usuario).cargoId);
   return (
     <>
-      <Encabezado titulo="Mi cargo" descripcion={usuario?.cargo} />
+      <Encabezado titulo="Mi cargo" descripcion={`${usuario?.cargo ?? ""} · su jornada tipo, cómo se mide su trabajo, sus habilitaciones y la seguridad de su cuenta.`} />
+      <div className="mb-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <MiJornada cargoId={(usuario as Usuario)?.cargoId ?? 0} abierta />
+      </div>
       <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <Seccion titulo="Qué se espera de este cargo">{!c ? <div className="p-5"><Esqueleto className="h-40" /></div> : (
           <dl className="grid gap-4 p-5">{([["Para qué existe", c.paraQueExiste], ["Qué hace", c.queHace], ["Qué entrega", c.queEntrega], ["Con quién se coordina", c.seCoordinaCon], ["Cómo se mide", c.comoMedir], ["Qué debe saber", c.conocimientos]] as const).map(([t, v]) => <Dato key={t} etiqueta={t}><span className="font-normal">{v}</span></Dato>)}</dl>
         )}</Seccion>
         <div className="grid content-start gap-5">
           <Seccion titulo="Mi ficha"><dl className="grid grid-cols-2 gap-4 p-5"><Dato etiqueta="Área">{usuario?.familia}</Dato><Dato etiqueta="Perfil">{usuario?.perfil}</Dato><Dato etiqueta="Jefe directo">{usuario?.jefe}</Dato><Dato etiqueta="Usuario">{usuario?.correo}</Dato></dl><div className="px-5 pb-5"><Boton variante="contorno" onClick={() => setSeguridad(true)}>Seguridad de la cuenta</Boton></div></Seccion>
+          <MisIndicadores cargoId={(usuario as Usuario)?.cargoId ?? 0} />
           <Seccion titulo="Mis habilitaciones">{(habil.data ?? []).length === 0 ? <p className="p-5 text-gris">Su cargo no exige habilitaciones registradas.</p> : (
             <ul className="divide-y divide-linea-suave px-5 pb-2 pt-1">{habil.data!.map((h) => <li key={h.id} className="flex items-center justify-between gap-3 py-3"><div><p className="font-medium">{h.nombre}</p><p className="text-[14px] text-gris">vence el {fecha(h.vence)}{h.dias >= 0 ? `, en ${h.dias} días` : `, hace ${-h.dias} días`}</p></div><Estado v={h.estado} /></li>)}</ul>
           )}</Seccion>

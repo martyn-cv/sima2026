@@ -61,7 +61,7 @@ export function Panol() {
   ];
   return (
     <div className="grid gap-4">
-      <header><h1 className="t-pantalla">Pañol y repuestos</h1><p className="text-[12.5px] text-gris">Lo físico es lo que está en el estante; lo disponible descuenta lo reservado para otros trabajos. Cada movimiento queda en la bitácora del ítem y no se puede editar.</p></header>
+      <header><h1 className="t-pantalla">Pañol y repuestos</h1><p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">Lo físico es lo que está en el estante; lo disponible descuenta lo reservado para otros trabajos. Cada movimiento queda en la bitácora del ítem y no se puede editar.</p></header>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Kpi icono={<Inbox className="size-3.5" />} t="Por revisar" v={ind?.porRevisar} c="var(--s-ambar)" />
         <Kpi icono={<ClipboardCheck className="size-3.5" />} t="Reservadas" v={ind?.reservadas} c="var(--s-azul)" />

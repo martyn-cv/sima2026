@@ -9,15 +9,16 @@ export type Seccion =
   | "inicio" | "produccion" | "turno" | "plan" | "seguimiento" | "mantenimiento" | "explorador" | "alertas" | "reportar" | "seguridad"
   | "calidad" | "calibraciones" | "condicion" | "automatizacion" | "rutinas" | "panol" | "traspaso" | "cargo" | "directorio" | "capacitaciones" | "agenda";
 
-export interface DefSeccion { titulo: string; grupo: "Mi trabajo" | "Planta" | "Turno" | "Personal"; requiere?: string[]; perfiles?: string[] }
+export type Grupo = "Mi trabajo" | "Planta" | "Turno y recursos" | "Mi cuenta";
+export interface DefSeccion { titulo: string; grupo: Grupo; requiere?: string[]; perfiles?: string[] }
 
-/** Catálogo de secciones. `requiere`: basta una de esas capacidades del servidor. */
+/** Catálogo de secciones. `requiere`: basta una de esas capacidades del servidor. Los nombres dicen qué se hace ahí. */
 export const SECCIONES: Record<Seccion, DefSeccion> = {
   inicio: { titulo: "Inicio", grupo: "Mi trabajo" },
   produccion: { titulo: "Producción", grupo: "Mi trabajo", requiere: ["produccion.registrar", "produccion.editar"] },
   turno: { titulo: "Mi equipo de turno", grupo: "Mi trabajo", requiere: ["asistencia.ver"] },
-  plan: { titulo: "Planificación de mantenimiento", grupo: "Mi trabajo", requiere: ["ordenes.asignar"] },
-  seguimiento: { titulo: "Seguimiento del departamento", grupo: "Mi trabajo", requiere: ["ordenes.asignar", "ordenes.aprobar"] },
+  plan: { titulo: "Calendario y asignación", grupo: "Mi trabajo", requiere: ["ordenes.asignar"] },
+  seguimiento: { titulo: "Seguimiento de OT", grupo: "Mi trabajo", requiere: ["ordenes.asignar", "ordenes.aprobar"] },
   mantenimiento: { titulo: "Órdenes de trabajo", grupo: "Mi trabajo", requiere: ["ordenes.ejecutar", "ordenes.aprobar", "equipos.liberar_tecnica", "equipos.liberar_seguridad", "equipos.liberar_calidad", "equipos.confirmar_produccion"] },
   calidad: { titulo: "Inspección de calidad", grupo: "Mi trabajo", requiere: ["calidad.registrar"] },
   calibraciones: { titulo: "Instrumentos y calibración", grupo: "Mi trabajo", requiere: ["herramientas.ver"], perfiles: ["instrumentacion", "calidad_terreno"] },
@@ -25,15 +26,43 @@ export const SECCIONES: Record<Seccion, DefSeccion> = {
   automatizacion: { titulo: "PLC y automatización", grupo: "Mi trabajo", requiere: ["plc.editar", "plc.aprobar"] },
   seguridad: { titulo: "Seguridad y salud", grupo: "Mi trabajo", requiere: ["sst.reportar"] },
   capacitaciones: { titulo: "Charlas y capacitaciones", grupo: "Mi trabajo", requiere: ["sst.gestionar"] },
-  explorador: { titulo: "Explorador de planta", grupo: "Planta", requiere: ["planta.ver"] },
+  explorador: { titulo: "Equipos de planta", grupo: "Planta", requiere: ["planta.ver"] },
   alertas: { titulo: "Alertas", grupo: "Planta", requiere: ["planta.ver"] },
   reportar: { titulo: "Reportar falla", grupo: "Planta", requiere: ["ordenes.crear"] },
-  rutinas: { titulo: "Rutinas y checklist", grupo: "Turno" },
-  panol: { titulo: "Pañol y repuestos", grupo: "Turno", requiere: ["repuestos.ver"] },
-  traspaso: { titulo: "Traspaso de turno", grupo: "Turno", requiere: ["traspaso.ver", "traspaso.editar"] },
-  agenda: { titulo: "Mi agenda", grupo: "Personal" },
-  cargo: { titulo: "Mi cargo", grupo: "Personal" },
-  directorio: { titulo: "Directorio", grupo: "Personal" },
+  rutinas: { titulo: "Rutinas y checklist", grupo: "Turno y recursos" },
+  panol: { titulo: "Pañol y repuestos", grupo: "Turno y recursos", requiere: ["repuestos.ver"] },
+  traspaso: { titulo: "Traspaso de turno", grupo: "Turno y recursos", requiere: ["traspaso.ver", "traspaso.editar"] },
+  agenda: { titulo: "Mi agenda", grupo: "Mi cuenta" },
+  cargo: { titulo: "Mi cargo", grupo: "Mi cuenta" },
+  directorio: { titulo: "Directorio", grupo: "Mi cuenta" },
+};
+
+/**
+ * Guía breve de cada pantalla: responde «¿qué puedo hacer aquí?» y «¿cuál es el siguiente paso?». Se muestra en la
+ * cabecera de la estación (botón «Cómo se usa») y en la pantalla de acceso denegado.
+ */
+export const GUIA: Record<Seccion, { aqui: string; pasos: string[] }> = {
+  inicio: { aqui: "Lo urgente de su cargo y el resumen de lo que está pasando.", pasos: ["Revise «Lo urgente ahora»: está ordenado de lo crítico a lo rutinario.", "Pulse una fila para ir directo a la pantalla donde se resuelve.", "Use el botón destacado de arriba para su siguiente tarea."] },
+  produccion: { aqui: "Su orden de producción y el registro de unidades conformes y rechazadas.", pasos: ["Elija la orden en curso.", "Registre las unidades buenas y las rechazadas con su motivo.", "Si el equipo falla, use «Reportar falla»."] },
+  turno: { aqui: "Las personas a su cargo, su asistencia y sus habilitaciones.", pasos: ["Revise ausencias y habilitaciones vencidas.", "No asigne tareas a quien tenga la habilitación vencida."] },
+  plan: { aqui: "Asignar y programar órdenes de trabajo en el calendario común.", pasos: ["Elija una orden de la lista «Por programar».", "Arrástrela al día y hora, o use «Asignar».", "SIMA revisa la disponibilidad; si hay conflicto, le muestra alternativas."] },
+  seguimiento: { aqui: "El avance de las órdenes del departamento y lo que informaron los técnicos.", pasos: ["Revise las órdenes atrasadas o detenidas.", "Abra una orden para ver su bitácora y responder al técnico."] },
+  mantenimiento: { aqui: "Ejecutar o revisar órdenes de trabajo con su flujo guiado.", pasos: ["Elija una orden de la lista (las suyas aparecen primero).", "Siga los pasos: revisar, bloquear con LOTO, diagnosticar, intervenir y probar.", "Al terminar, pida la liberación: la firma otra persona."] },
+  calidad: { aqui: "Registrar no conformidades y retener lotes.", pasos: ["Elija la orden y el lote inspeccionado.", "Describa qué no cumple y cuántas unidades.", "Registre: el lote queda retenido hasta la decisión de calidad."] },
+  calibraciones: { aqui: "Vencimientos de calibración de instrumentos.", pasos: ["Revise los instrumentos vencidos o por vencer.", "Un instrumento vencido no se puede retirar del pañol."] },
+  condicion: { aqui: "Los equipos más cerca de sus límites y las rutas pendientes.", pasos: ["Revise el ranking de condición.", "Complete las rutas atrasadas.", "Si una variable es anormal, reporte la falla."] },
+  automatizacion: { aqui: "Estado de los PLC y cambios de programa.", pasos: ["Revise los controladores sin conexión.", "Un cambio de programa lo aprueba otra persona (cuatro ojos)."] },
+  seguridad: { aqui: "Reportar condiciones inseguras e incidentes, y ver su seguimiento.", pasos: ["Elija el tipo de evento y dónde ocurrió.", "Describa lo que vio y qué hizo para controlarlo.", "Envíe: prevención de riesgos lo recibe de inmediato."] },
+  capacitaciones: { aqui: "Convocar charlas y registrar la asistencia.", pasos: ["Cree la charla con fecha, lugar y participantes.", "SIMA revisa la agenda de cada persona.", "Registre la asistencia al terminar."] },
+  explorador: { aqui: "Ver cada equipo de la planta: estado, variables, historial, manuales y repuestos.", pasos: ["Elija un equipo en el mapa o en la lista.", "Revise las pestañas de su ficha.", "Desde la ficha puede reportar una falla o abrir sus órdenes."] },
+  alertas: { aqui: "Equipos que requieren atención y alarmas de proceso.", pasos: ["Revise primero las alarmas críticas.", "Reconozca la alarma para avisar que ya la vio.", "Abra el equipo para ver el detalle."] },
+  reportar: { aqui: "Avisar a mantenimiento de una falla en un equipo.", pasos: ["Elija el equipo.", "Describa qué pasa.", "Envíe: mantenimiento recibe la orden al instante."] },
+  rutinas: { aqui: "Las listas de verificación (checklist) de cada equipo.", pasos: ["Elija una rutina vencida o pendiente.", "Marque cada punto y registre observaciones.", "Guarde: queda en el historial del equipo."] },
+  panol: { aqui: "Stock de repuestos y herramientas, reservas y retiros.", pasos: ["Busque el repuesto o la herramienta.", "Reserve para una orden o registre el retiro.", "Cada movimiento queda en una bitácora que no se puede editar."] },
+  traspaso: { aqui: "Entregar el turno con el estado de la planta ya armado.", pasos: ["Revise los seis puntos del traspaso.", "Agregue sus observaciones.", "Entregue el turno."] },
+  agenda: { aqui: "Todo lo que tiene programado y sus convocatorias.", pasos: ["Revise las actividades de la semana.", "Confirme o justifique cada convocatoria."] },
+  cargo: { aqui: "Qué se espera de su cargo, su jornada tipo y sus habilitaciones.", pasos: ["Revise sus habilitaciones y cuándo vencen.", "Cambie su clave en «Seguridad de la cuenta»."] },
+  directorio: { aqui: "Con quién coordinarse: nombre, cargo, turno y correo de trabajo.", pasos: ["Busque por nombre, cargo o área."] },
 };
 
 export interface Experiencia {

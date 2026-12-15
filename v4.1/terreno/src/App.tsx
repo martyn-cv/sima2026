@@ -21,8 +21,8 @@ import { Automatizacion, Calibraciones, Calidad, Condicion, InicioRol, Produccio
 import { PlanificacionMantenimiento } from "./pantallas/Calendario";
 import { Seguimiento } from "./pantallas/Seguimiento";
 import { Capacitaciones, MiAgenda } from "./pantallas/Capacitaciones";
-import { SECCIONES, experienciaDe, seccionesDe, tiene, type Seccion } from "./roles";
-import { Estacion, Logo, VERSION, type ItemNav } from "./shell";
+import { GUIA, SECCIONES, experienciaDe, seccionesDe, tiene, type Seccion } from "./roles";
+import { Estacion, Logo, VERSION, type ItemNav, type Ubicacion } from "./shell";
 
 type Salud = { estado: string; trabajadores: number; equipos: number };
 const pedirSalud = async (url: string) => {
@@ -213,7 +213,7 @@ function SinAcceso({ seccion }: { seccion: Seccion }) {
   return (
     <div className="grid min-h-[60vh] place-items-center">
       <EstadoVista tipo="sin_permiso" titulo={`${SECCIONES[seccion].titulo} no es parte de su cargo`}
-        texto="SIMA muestra a cada persona lo que su trabajo necesita, y el servidor rechaza lo demás. Si cree que debería tener acceso, pídalo a su jefatura: los permisos se ajustan por cargo."
+        texto={`Esta pantalla sirve para: ${GUIA[seccion].aqui.charAt(0).toLowerCase()}${GUIA[seccion].aqui.slice(1)} SIMA muestra a cada persona lo que su trabajo necesita y el servidor rechaza lo demás. Si cree que debería tener acceso, pídalo a su jefatura.`}
         accion={<Boton variante="acento" onClick={() => ir("/")}>Volver a mi inicio</Boton>} />
     </div>
   );
@@ -248,21 +248,27 @@ function Marco() {
     const criticos = equipos.filter((e) => defEstado(e.estado).critico).length;
     return { mantenimiento: mias + porVerificar, plan: sinAsignar, alertas: criticos } as Partial<Record<Seccion, number>>;
   }, [ots.data, equipos, usuario]);
-  // si el inicio se llama igual que una sección (p. ej. «Condición de activos»), el inicio se rotula «Inicio»
-  const rotuloInicio = secciones.some((s) => s !== "inicio" && SECCIONES[s].titulo === exp.inicio) ? "Inicio" : exp.inicio;
-  const nav: ItemNav[] = secciones.map((s) => ({ s, r: RUTA[s], t: s === "inicio" ? rotuloInicio : SECCIONES[s].titulo, i: ICONOS[s], g: SECCIONES[s].grupo, n: contadores[s], critico: s === "alertas" }));
+  // el menú lista secciones; «Reportar falla» y «Condición insegura» van fijas al pie del menú para todos
+  // (prevención conserva «Seguridad y salud» en el menú porque es su pantalla de trabajo)
+  const enMenu = secciones.filter((s) => s !== "reportar" && (s !== "seguridad" || usuario?.perfil === "prevencion"));
+  const nav: ItemNav[] = enMenu.map((s) => ({ s, r: RUTA[s], t: SECCIONES[s].titulo, i: ICONOS[s], g: SECCIONES[s].grupo, n: contadores[s], critico: s === "alertas" }));
   const activa = (x: string) => (x === "/" ? base === "/" : base === x);
   const actual = POR_RUTA[base] ?? "inicio";
   const Pantalla = PANTALLAS[actual];
-  const titulo = actual === "inicio" ? rotuloInicio : SECCIONES[actual].titulo;
-  const migas = [SECCIONES[actual].grupo, titulo, ...(parametro.get("equipo") ? [parametro.get("equipo")!] : [])];
+  const titulo = actual === "inicio" ? exp.inicio : SECCIONES[actual].titulo;
+  // detalle abierto (equipo u orden): se muestra en la ubicación y «Volver» regresa a la lista
+  const detalle = parametro.get("equipo") ?? (parametro.get("orden") ? `Orden ${parametro.get("orden")}` : undefined);
+  const ubicacion: Ubicacion = {
+    grupo: actual === "inicio" ? "Inicio" : SECCIONES[actual].grupo, titulo, icono: ICONOS[actual], detalle, guia: GUIA[actual],
+    volver: detalle ? { r: RUTA[actual], t: SECCIONES[actual].titulo } : actual !== "inicio" ? { r: "/", t: "Inicio" } : undefined,
+  };
   const pantalla = secciones.includes(actual) ? <Pantalla /> : <SinAcceso seccion={actual} />;
   return (
     <AvisosProvider>
       <AvisosPlanta />
-      <Estacion nav={nav} activa={activa} migas={migas} rutas={RUTA}>
+      <Estacion nav={nav} activa={activa} ubicacion={ubicacion} fijas={{ reportar: secciones.includes("reportar") }} rutas={RUTA}>
         <AnimatePresence mode="wait">
-          <motion.div key={base} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: TIEMPO.componente, ease: CURVA }} className="mx-auto w-full max-w-[1600px] px-5 py-5">
+          <motion.div key={base} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: TIEMPO.componente, ease: CURVA }} className="mx-auto w-full max-w-[1560px] px-6 py-6">
             {pantalla}
           </motion.div>
         </AnimatePresence>

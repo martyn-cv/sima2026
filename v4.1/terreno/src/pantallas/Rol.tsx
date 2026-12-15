@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, Compass, Cpu, Hammer, HardHat, Play, RefreshCw, Route, ShieldCheck, Siren, Sparkles, UserCheck, Users, Wrench, XOctagon, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, Bell, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, Compass, Cpu, Hammer, HardHat, Play, RefreshCw, Route, ShieldCheck, Siren, Sparkles, UserCheck, Users, Wrench, XOctagon, type LucideIcon } from "lucide-react";
 import { CATALOGO_CARGOS } from "@sima/cliente";
 import { AreaTexto, Boton, Chip, Entrada, Esqueleto, Seleccion, TIEMPO, CURVA, cx, defEstado, mensajeDe, useAviso } from "@sima/ui";
 import { usePendientes } from "../lib/offline";
+import { useCalendario, type Tecnico } from "./Calendario";
 import { useNotificaciones } from "../shell";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -13,14 +14,14 @@ import { ir } from "../ruta";
 import { ESPECIALIDAD_CARGO, SECCIONES, experienciaDe, seccionesDe, tiene, type Seccion } from "../roles";
 import {
   Bloque, CambiosPlc, useMiOrden, CargaCuadrilla, ChecklistPendiente, Cifra, ESP, EstadoEquipos, EstadoPlcs, EventosSst, GestionMantenimiento, Instrumentos, MiEquipo, MiOrden, MisHabilitaciones,
-  MisOt, PRIO, RankingCondicion, RegistroProduccion, SemanaOt, StockCritico, TIPO_SST, hace, useMisHabilitaciones, useOps, useOts, type Habilitacion, type Ot,
+  MisOt, PRIO, ESTADO_OT, Vacio, RankingCondicion, RegistroProduccion, SemanaOt, StockCritico, TIPO_SST, hace, useMisHabilitaciones, useOps, useOts, type Habilitacion, type Ot,
 } from "./bloques";
 
 // ------------------------------------------------------------------------------------------------ piezas comunes
 function Encabezado({ titulo, texto, derecha }: { titulo: string; texto?: string; derecha?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="t-pantalla">{titulo}</h1>{texto && <p className="mt-1 max-w-[80ch] text-[13px] text-gris">{texto}</p>}</div>
+      <div><h1 className="t-pantalla">{titulo}</h1>{texto && <p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">{texto}</p>}</div>
       {derecha}
     </div>
   );
@@ -33,7 +34,7 @@ export function MiJornada({ cargoId, abierta = false }: { cargoId: number; abier
   if (!f) return null;
   const pasos: [string, string][] = [["Al comenzar", f.jornada.inicio], ["Durante la jornada", f.jornada.durante], ["Al coordinarse", f.jornada.coordina], ["Ante una anomalía", f.jornada.anomalia], ["Al cerrar", f.jornada.cierre]];
   return (
-    <Bloque titulo="Mi jornada" icono={<Route className="size-4" />} className="xl:col-span-3" accion={<button onClick={() => setVer(!ver)} className="inline-flex cursor-pointer items-center gap-1 text-[12.5px] font-medium text-acento">{ver ? "Ocultar" : "Ver"}<ChevronDown className={cx("size-3.5 transition-transform", ver && "rotate-180")} /></button>}>
+    <Bloque titulo="Mi jornada" icono={<Route className="size-4" />} className="lg:col-span-2 xl:col-span-3" accion={<button onClick={() => setVer(!ver)} className="inline-flex cursor-pointer items-center gap-1 text-[12.5px] font-medium text-acento">{ver ? "Ocultar" : "Ver"}<ChevronDown className={cx("size-3.5 transition-transform", ver && "rotate-180")} /></button>}>
       <p className="text-[13.5px] text-gris">{f.proposito}</p>
       <AnimatePresence initial={false}>
         {ver && (
@@ -62,7 +63,7 @@ function EnPlan({ modulos }: { modulos: string[] }) {
 }
 
 /** Indicadores del cargo según el Excel, con la fuente que los alimenta y si SIMA ya la tiene. */
-function MisIndicadores({ cargoId }: { cargoId: number }) {
+export function MisIndicadores({ cargoId }: { cargoId: number }) {
   const f = CATALOGO_CARGOS[cargoId];
   if (!f) return null;
   const t = { hoy: ["Con datos en SIMA", "var(--s-verde)"], parcial: ["Datos parciales", "var(--s-ambar)"], falta: ["Sin fuente todavía", "var(--s-tenue)"] } as const;
@@ -177,6 +178,166 @@ function ChecklistMiEquipo() {
   return <ChecklistPendiente equipos={op ? [op.equipo] : []} titulo={op ? `Checklist de ${op.equipo}` : "Mis checklist pendientes"} />;
 }
 
+// ------------------------------------------------------------------------------------------------ tableros: resumen y bloques por rol
+interface Indicador { valor: ReactNode; texto: string; tono?: "rojo" | "ambar" | "verde" | "acento" | "azul"; icono: LucideIcon; destino?: string }
+/** Fila de cifras clave del rol. Cada cifra lleva a la pantalla donde se actúa sobre ella. */
+function Resumen({ items }: { items: Indicador[] }) {
+  return (
+    <div className={cx("mb-5 grid grid-cols-2 gap-3 md:grid-cols-3", items.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-5")} role="list" aria-label="Resumen">
+      {items.map((x) => {
+        const c = x.tono ? `var(--s-${x.tono})` : "var(--s-texto)";
+        const cuerpo = <>
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-papel-2" style={{ color: c }}><x.icono className="size-[18px]" /></span>
+          <span className="min-w-0"><span className="t-kpi block" style={{ color: x.tono ? c : undefined }}>{x.valor}</span><span className="block text-[12.5px] leading-snug text-gris">{x.texto}</span></span>
+        </>;
+        return x.destino
+          ? <button key={x.texto} role="listitem" onClick={() => ir(x.destino!)} className="tarjeta group flex cursor-pointer items-center gap-3 p-4 text-left transition-colors duration-[140ms] hover:border-linea">{cuerpo}<ArrowRight className="ml-auto size-4 shrink-0 text-apagado transition-transform duration-[140ms] group-hover:translate-x-0.5 group-hover:text-acento" /></button>
+          : <div key={x.texto} role="listitem" className="tarjeta flex items-center gap-3 p-4">{cuerpo}</div>;
+      })}
+    </div>
+  );
+}
+
+const PASO_OT: Record<string, { paso: string; boton: string }> = {
+  abierta: { paso: "Revise la orden, avise al operador y bloquee el equipo con LOTO antes de intervenir.", boton: "Comenzar la orden" },
+  en_curso: { paso: "Registre el diagnóstico y la intervención; al terminar, haga las pruebas y pida la liberación.", boton: "Continuar la orden" },
+  por_verificar: { paso: "Su trabajo está hecho: espera la firma de liberación de otra persona. No necesita hacer nada más.", boton: "Ver la liberación" },
+};
+/** Técnico: la orden que debe atender ahora y qué hacer con ella. */
+function SiguienteOt() {
+  const { usuario } = useAuth();
+  const { data } = useOts();
+  const { equipos } = usePlanta();
+  const prio = (o: Ot) => ["critica", "alta", "media", "baja"].indexOf(o.prioridad);
+  const mias = (data ?? []).filter((o) => o.asignadoAId === usuario?.id && o.estado !== "cerrada");
+  const ot = mias.find((o) => o.estado === "en_curso") ?? [...mias].filter((o) => o.estado === "abierta").sort((a, b) => prio(a) - prio(b))[0] ?? mias[0];
+  const eq = ot ? equipos.find((e) => e.codigo === ot.equipo) : undefined;
+  return (
+    <Bloque titulo="Su siguiente tarea" icono={<Play className="size-4" />} className="xl:col-span-2">
+      {!data ? <Esqueleto className="h-28" /> : !ot ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-linea px-4 py-4">
+          <CheckCircle2 className="size-5 text-verde" /><p className="min-w-0 flex-1 text-[13.5px]">No tiene órdenes asignadas. Puede tomar una disponible de su especialidad.</p>
+          <Boton variante="acento" onClick={() => ir("/mantenimiento")}>Ver órdenes por tomar<ArrowRight className="size-4" /></Boton>
+        </div>
+      ) : (
+        <div className="relative overflow-hidden rounded-md border border-linea-suave bg-papel-2/40 p-4 pl-5">
+          <span className="absolute inset-y-0 left-0 w-1" style={{ background: PRIO[ot.prioridad]?.c }} />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="t-dato text-gris">{ot.codigo} · {ot.equipo}</span>
+            <Chip tono={ESTADO_OT[ot.estado]?.tono ?? "neutro"} punto={false}>{ESTADO_OT[ot.estado]?.t ?? ot.estado}</Chip>
+            <Chip tono={PRIO[ot.prioridad]?.tono ?? "neutro"} punto={false}>prioridad {ot.prioridad}</Chip>
+            {eq && <span className="text-[12px] text-gris">equipo: {defEstado(eq.estado).etiqueta.toLowerCase()}</span>}
+          </div>
+          <p className="mt-1.5 text-[16px] font-semibold">{ot.titulo}</p>
+          <p className="mt-2 flex gap-2 text-[13.5px] text-carbon"><ArrowRight className="mt-0.5 size-4 shrink-0 text-acento" />{PASO_OT[ot.estado]?.paso}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Boton variante="acento" onClick={() => ir(`/mantenimiento?orden=${ot.id}`)}>{PASO_OT[ot.estado]?.boton ?? "Abrir la orden"}<ArrowRight className="size-4" /></Boton>
+            <Boton variante="contorno" onClick={() => ir(`/explorador?equipo=${ot.equipo}`)}><Compass className="size-4" />Ver equipo y manuales</Boton>
+          </div>
+          {mias.length > 1 && <p className="mt-3 text-[12px] text-gris">Tiene {mias.length - 1} {mias.length === 2 ? "orden más asignada" : "órdenes más asignadas"}: aparecen abajo en «Asignadas a usted».</p>}
+        </div>
+      )}
+    </Bloque>
+  );
+}
+
+/** Equipos que no están produciendo, ordenados por gravedad (falla y bloqueo primero). */
+function EquiposAtencion() {
+  const { equipos } = usePlanta();
+  const lista = equipos.filter((e) => !defEstado(e.estado).marcha).sort((a, b) => Number(defEstado(b.estado).critico) - Number(defEstado(a.estado).critico));
+  return (
+    <Bloque titulo={`Equipos que requieren atención · ${lista.length}`} icono={<Wrench className="size-4" />} enlace={{ t: "Equipos de planta", r: "/explorador" }}>
+      {lista.length === 0 ? <Vacio texto="Todos los equipos están operando." /> : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{lista.slice(0, 6).map((e) => { const d = defEstado(e.estado); return (
+          <li key={e.codigo}><button onClick={() => ir(`/explorador?equipo=${e.codigo}`)} className={cx("flex w-full cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-left hover:border-linea", d.critico ? "border-rojo/50 bg-rojo-claro" : "border-linea-suave")}>
+            <d.icono className="size-4 shrink-0" style={{ color: d.color }} /><span className="min-w-0 flex-1 truncate text-[13px]"><b className="t-dato">{e.codigo}</b> · {e.nombre}</span><span className="shrink-0 text-[12px] font-medium" style={{ color: d.color }}>{d.corta}</span>
+          </button></li>); })}</ul>
+      )}
+    </Bloque>
+  );
+}
+
+/** Las últimas notificaciones de la persona (las mismas del centro de notificaciones). */
+function UltimasNotificaciones() {
+  const { data } = useNotificaciones();
+  const items = (data?.items ?? []).slice(0, 5);
+  return (
+    <Bloque titulo="Últimas notificaciones" icono={<Bell className="size-4" />}>
+      {!data ? <Esqueleto className="h-24" /> : items.length === 0 ? <Vacio texto="No tiene notificaciones." /> : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{items.map((n) => (
+          <li key={n.id}><button onClick={() => n.destino && ir(n.destino)} disabled={!n.destino} className="flex w-full cursor-pointer items-start gap-2.5 rounded-md border border-linea-suave px-3 py-2 text-left hover:border-linea disabled:cursor-default">
+            <span className={cx("mt-1.5 size-2 shrink-0 rounded-full", n.leida ? "bg-linea" : n.categoria === "critica" ? "bg-rojo" : "bg-acento")} aria-label={n.leida ? "leída" : "sin leer"} />
+            <span className="min-w-0 flex-1"><span className={cx("line-clamp-2 text-[13px]", !n.leida && "font-medium")}>{n.texto}</span><span className="text-[11.5px] text-gris">{hace(n.fecha)}</span></span>
+          </button></li>))}</ul>
+      )}
+    </Bloque>
+  );
+}
+
+/** Supervisión: técnicos en turno sin orden en ejecución (los que se pueden asignar ahora). */
+function useTecnicosEquipo(activo: boolean) {
+  return useQuery({ queryKey: ["calendario", "tecnicos"], queryFn: () => api.get<Tecnico[]>("/api/calendario/tecnicos"), refetchInterval: 60_000, enabled: activo });
+}
+function TecnicosDisponibles() {
+  const { data, isError } = useTecnicosEquipo(true);
+  const libres = (data ?? []).filter((t) => t.enTurno && !t.otEnCurso);
+  const ocupados = (data ?? []).filter((t) => t.enTurno && t.otEnCurso);
+  return (
+    <Bloque titulo={`Técnicos disponibles ahora · ${libres.length}`} icono={<UserCheck className="size-4" />} enlace={{ t: "Asignar", r: "/plan" }}>
+      {isError ? <p className="text-[13px] text-gris">No se pudo consultar la disponibilidad.</p> : !data ? <Esqueleto className="h-24" /> : (
+        <>
+          {libres.length === 0 ? <Vacio texto="No hay técnicos libres en este turno: todos tienen una orden en ejecución o están fuera de turno." /> : (
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{libres.slice(0, 6).map((t) => (
+              <li key={t.id} className="flex items-center gap-2.5 rounded-md border border-linea-suave px-3 py-2">
+                <span className="size-2 shrink-0 rounded-full bg-verde" aria-hidden /><span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{t.nombre}</span><span className="block truncate text-[11.5px] text-gris">{t.cargo}</span></span>
+                <span className="num shrink-0 text-[11.5px] text-gris">{t.horasSemana} h esta semana</span>
+              </li>))}</ul>
+          )}
+          {ocupados.length > 0 && <p className="mt-2.5 text-[12px] text-gris">{ocupados.length} en ejecución: {ocupados.slice(0, 3).map((t) => `${t.nombre.split(" ")[0]} (${t.otEnCurso})`).join(", ")}{ocupados.length > 3 ? "…" : ""}</p>}
+        </>
+      )}
+    </Bloque>
+  );
+}
+
+/** Órdenes en ejecución ahora (con LOTO puesto). */
+function TrabajoEnCurso() {
+  const { data } = useOts();
+  const lista = (data ?? []).filter((o) => o.estado === "en_curso");
+  return (
+    <Bloque titulo={`Trabajo en curso · ${lista.length}`} icono={<Wrench className="size-4" />} enlace={{ t: "Seguimiento", r: "/seguimiento" }}>
+      {!data ? <Esqueleto className="h-24" /> : lista.length === 0 ? <Vacio texto="No hay intervenciones en ejecución en este momento." /> : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{lista.slice(0, 6).map((o) => (
+          <li key={o.id}><button onClick={() => ir(`/mantenimiento?orden=${o.id}`)} className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-linea-suave px-3 py-2 text-left hover:border-linea">
+            <span className="size-2 shrink-0 rounded-full bg-azul" aria-hidden /><span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{o.titulo}</span><span className="block truncate text-[11.5px] text-gris">{o.codigo} · {o.equipo} · {o.asignado ?? "sin técnico"}</span></span>
+            {o.recibidaEn && <span className="shrink-0 text-[11.5px] text-gris">{hace(o.recibidaEn)}</span>}
+          </button></li>))}</ul>
+      )}
+    </Bloque>
+  );
+}
+
+/** Lo programado hoy en el calendario común de mantenimiento. */
+function AgendaHoy() {
+  const desde = new Date(); desde.setHours(0, 0, 0, 0);
+  const hasta = new Date(desde); hasta.setDate(hasta.getDate() + 1);
+  const { data, isError } = useCalendario(desde, hasta);
+  const lista = (data ?? []).filter((a) => a.detalle && a.estado !== "cancelada");
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return (
+    <Bloque titulo={`Calendario de hoy · ${lista.length}`} icono={<CalendarDays className="size-4" />} enlace={{ t: "Abrir calendario", r: "/plan" }}>
+      {isError ? <p className="text-[13px] text-gris">No se pudo cargar el calendario.</p> : !data ? <Esqueleto className="h-24" /> : lista.length === 0 ? <Vacio texto="No hay actividades programadas para hoy." /> : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{lista.slice(0, 6).map((a) => (
+          <li key={a.id} className="flex items-center gap-3 rounded-md border border-linea-suave px-3 py-2">
+            <span className="num w-[86px] shrink-0 text-[12px] font-semibold text-carbon">{hm(a.inicio)}–{hm(a.fin)}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{a.titulo}</span><span className="block truncate text-[11.5px] text-gris">{a.personas.map((p) => p.nombre?.split(" ")[0]).filter(Boolean).join(", ") || "sin personas"}{a.ubicacion ? ` · ${a.ubicacion}` : ""}</span></span>
+            <span className="shrink-0 text-[11.5px] text-gris">{a.estado.replace("_", " ")}</span>
+          </li>))}</ul>
+      )}
+    </Bloque>
+  );
+}
+
 // ------------------------------------------------------------------------------------------------ qué requiere atención
 interface ItemAtencion { clave: string; texto: string; detalle?: string; nivel: "critico" | "aviso" | "tarea"; icono: LucideIcon; destino: string }
 interface AprobacionItem { tipo: string; id: number; titulo: string; detalle: string; fecha: string; enlace?: string; etapa?: string }
@@ -215,18 +376,18 @@ function AtencionAhora() {
   const color = { critico: "var(--s-rojo)", aviso: "var(--s-ambar)", tarea: "var(--s-acento)" };
   const cargandoDatos = (t("ordenes.ver") && ots.isLoading) || hab.isLoading;
   return (
-    <section aria-label="Requiere su atención" className="tarjeta overflow-hidden">
-      <header className="flex items-center gap-2 border-b border-linea-suave px-4 py-2.5"><p className="t-etiqueta flex-1">Requiere su atención</p>{items.length > 0 && <span className="num text-[12px] text-gris">{items.length}</span>}</header>
+    <section aria-label="Requiere su atención" className="tarjeta mb-6 overflow-hidden">
+      <header className="flex items-center gap-2 border-b border-linea-suave px-4 py-3"><p className="t-seccion flex-1">Lo urgente ahora</p>{items.length > 0 && <span className="num text-[12px] text-gris">{items.length}</span>}</header>
       {cargandoDatos && items.length === 0 ? <div className="p-4"><Esqueleto className="h-9" /></div> : items.length === 0 ? (
         <p className="flex items-center gap-2 px-4 py-3 text-[13px] text-carbon"><CheckCircle2 className="size-4 text-verde" />Nada requiere su atención ahora. Los avisos nuevos aparecerán aquí y en el centro de notificaciones.</p>
       ) : (
         <ul className="divide-y divide-linea-suave">
           {items.map((x) => (
             <li key={x.clave}>
-              <button onClick={() => ir(x.destino)} className={cx("group flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-[140ms] hover:bg-papel-2", x.nivel === "critico" && "bg-rojo-claro")}>
+              <button onClick={() => ir(x.destino)} className={cx("group flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-[140ms] hover:bg-papel-2", x.nivel === "critico" && "bg-rojo-claro")}>
                 <span className="h-7 w-[3px] shrink-0 rounded-full" style={{ background: color[x.nivel] }} aria-hidden />
                 <x.icono className="size-4 shrink-0" style={{ color: color[x.nivel] }} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{x.texto}</span>{x.detalle && <span className="block truncate text-[12px] text-gris">{x.detalle}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium">{x.texto}</span>{x.detalle && <span className="block truncate text-[12px] text-gris">{x.detalle}</span>}</span>
                 <ArrowRight className="size-4 shrink-0 text-apagado transition-transform duration-[140ms] group-hover:translate-x-0.5 group-hover:text-acento" />
               </button>
             </li>
@@ -243,14 +404,51 @@ export const RUTA: Record<Seccion, string> = { inicio: "/", produccion: "/produc
 
 export function InicioRol() {
   const { usuario } = useAuth();
+  const { equipos } = usePlanta();
   const exp = experienciaDe(usuario);
   const visibles = new Set(seccionesDe(usuario));
-  const acciones = exp.acciones.filter((a) => visibles.has(a));
+  const acciones = exp.acciones.filter((a) => visibles.has(a)).slice(0, 3);
   const cargo = usuario?.cargoId ?? 0;
   const t = (c: string) => tiene(usuario, c);
   const p = usuario?.perfil ?? "";
   const hora = new Date().getHours();
   const vigila = CATALOGO_CARGOS[cargo]?.alertas ?? exp.alertas;     // las alertas del cargo según el catálogo funcional
+  const mant = p === "supervisor_mant" || p === "jefe_mant";
+  const ots = useQuery({ queryKey: ["ordenes"], queryFn: () => api.get<Ot[]>("/api/ordenes"), enabled: t("ordenes.ver") && (p === "tecnico" || mant), refetchInterval: 20_000 });
+  const tecs = useTecnicosEquipo(mant && t("ordenes.asignar"));
+  const sst = useQuery({ queryKey: ["sst", "incidentes"], queryFn: () => api.get<{ id: number; estado: string; tipo: string; fecha: string }[]>("/api/sst/incidentes"), enabled: p === "prevencion" && t("sst.ver") });
+
+  // resumen de cifras por rol: solo lo que el rol necesita mirar primero, con datos reales del servidor
+  const l = ots.data ?? [];
+  const resumen: Indicador[] = [];
+  const cifra = (n: number | undefined) => (n == null ? "—" : n);
+  if (p === "tecnico") {
+    const mias = l.filter((o) => o.asignadoAId === usuario?.id && o.estado !== "cerrada");
+    resumen.push(
+      { valor: cifra(ots.data && mias.filter((o) => o.estado !== "por_verificar").length), texto: "órdenes asignadas a usted", icono: Wrench, tono: "acento", destino: "/mantenimiento" },
+      { valor: cifra(ots.data && mias.filter((o) => (o.prioridad === "critica" || o.prioridad === "alta") && o.estado !== "por_verificar").length), texto: "urgentes (crítica o alta)", icono: AlertTriangle, tono: "rojo", destino: "/mantenimiento" },
+      { valor: cifra(ots.data && mias.filter((o) => o.estado === "en_curso").length), texto: "en ejecución con LOTO", icono: Play, tono: "azul", destino: "/mantenimiento" },
+      { valor: cifra(ots.data && mias.filter((o) => o.estado === "por_verificar").length), texto: "esperan liberación", icono: ShieldCheck, tono: "ambar", destino: "/mantenimiento" },
+      { valor: equipos.filter((e) => defEstado(e.estado).critico).length, texto: "equipos en falla o bloqueados", icono: XOctagon, tono: "rojo", destino: "/alertas" },
+    );
+  } else if (mant) {
+    const marcha = equipos.filter((e) => defEstado(e.estado).marcha).length;
+    resumen.push(
+      { valor: equipos.length ? `${marcha}/${equipos.length}` : "—", texto: "equipos produciendo", icono: Compass, tono: marcha === equipos.length ? "verde" : "ambar", destino: "/explorador" },
+      { valor: cifra(ots.data && l.filter((o) => o.estado === "abierta" && !o.asignadoAId).length), texto: "órdenes sin técnico asignado", icono: CalendarDays, tono: "acento", destino: "/plan" },
+      { valor: cifra(ots.data && l.filter((o) => o.estado === "en_curso").length), texto: "intervenciones en curso", icono: Wrench, tono: "azul", destino: "/seguimiento" },
+      { valor: cifra(ots.data && l.filter((o) => o.estado === "por_verificar").length), texto: "equipos por liberar", icono: ShieldCheck, tono: "ambar", destino: "/mantenimiento" },
+      { valor: tecs.data ? tecs.data.filter((x) => x.enTurno && !x.otEnCurso).length : "—", texto: "técnicos disponibles ahora", icono: UserCheck, tono: "verde", destino: "/plan" },
+    );
+  } else if (p === "prevencion" && t("sst.ver")) {
+    const d = sst.data; const hace30 = Date.now() - 30 * 86_400_000;
+    resumen.push(
+      { valor: cifra(d && d.filter((i) => i.estado === "reportado").length), texto: "eventos por investigar", icono: AlertTriangle, tono: "ambar", destino: "/seguridad" },
+      { valor: cifra(d && d.filter((i) => i.estado === "investigacion").length), texto: "en investigación", icono: Compass, tono: "azul", destino: "/seguridad" },
+      { valor: cifra(d && d.filter((i) => i.tipo === "accidente" && +new Date(i.fecha) > hace30).length), texto: "accidentes en 30 días", icono: XOctagon, tono: "rojo", destino: "/seguridad" },
+      { valor: cifra(d && d.filter((i) => i.estado === "cerrado" && +new Date(i.fecha) > hace30).length), texto: "cerrados en 30 días", icono: CheckCircle2, tono: "verde", destino: "/seguridad" },
+    );
+  }
 
   const bloques: ReactNode[] = [];
   const poner = (si: boolean, n: ReactNode) => { if (si) bloques.push(n); };
@@ -267,13 +465,18 @@ export function InicioRol() {
     poner(t("habilitaciones.ver") && cargo === 7, <HabilitacionesEquipo key="hb" />); poner(t("sst.ver"), <EventosSst key="sst" titulo="Seguridad del turno" />);
     poner(cargo === 8, <ChecklistPendiente key="ck" titulo="Checklist de arranque y rutinas" />);
   } else if (p === "tecnico") {
-    poner(true, <MisOt key="mo" />); poner(true, <MisHabilitaciones key="mh" />); poner(t("repuestos.ver"), <StockCritico key="sk" />);
+    poner(t("ordenes.ver"), <SiguienteOt key="sig" />); poner(true, <MisHabilitaciones key="mh" />);
+    poner(t("ordenes.ver"), <MisOt key="mo" />); poner(t("planta.ver"), <EquiposAtencion key="ea" />);
+    poner(true, <UltimasNotificaciones key="un" />); poner(t("repuestos.ver"), <StockCritico key="sk" />);
   } else if (p === "supervisor_mant") {
-    poner(true, <PorVerificar key="pv" />); poner(true, <CargaCuadrilla key="cc" />); poner(t("habilitaciones.ver"), <HabilitacionesEquipo key="hb" />); poner(t("planta.ver"), <EstadoEquipos key="eq" />);
+    poner(true, <PorVerificar key="pv" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <TrabajoEnCurso key="tc" />);
+    poner(true, <CargaCuadrilla key="cc" />); poner(true, <AgendaHoy key="ah" />);
+    poner(t("planta.ver"), <EquiposAtencion key="ea" />); poner(t("planta.ver"), <EstadoEquipos key="eq" />); poner(t("habilitaciones.ver"), <HabilitacionesEquipo key="hb" />);
   } else if (p === "jefe_mant" && cargo === 24) {                // planificación
-    poner(true, <SemanaOt key="sm" />); poner(true, <CargaCuadrilla key="cc" />); poner(t("repuestos.ver"), <StockCritico key="sk" />);
+    poner(true, <SemanaOt key="sm" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <CargaCuadrilla key="cc" />); poner(t("repuestos.ver"), <StockCritico key="sk" />);
   } else if (p === "jefe_mant") {
-    poner(true, <GestionMantenimiento key="gm" />); poner(t("ordenes.aprobar"), <PorVerificar key="pv" />); poner(true, <CargaCuadrilla key="cc" />);
+    poner(t("ordenes.aprobar"), <PorVerificar key="pv" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <AgendaHoy key="ah" />);
+    poner(true, <GestionMantenimiento key="gm" />); poner(true, <CargaCuadrilla key="cc" />); poner(true, <TrabajoEnCurso key="tc" />);
   } else if (p === "confiabilidad") {
     poner(t("planta.ver"), <RankingCondicion key="rc" />); poner(true, <ChecklistPendiente key="ck" titulo="Rutas e inspecciones pendientes" />); poner(t("ordenes.ver"), <MisOt key="mo" />); poner(true, <MisHabilitaciones key="mh" />);
   } else if (p === "ing_automatizacion") {
@@ -289,35 +492,34 @@ export function InicioRol() {
     poner(t("calidad.ver"), <NcAbiertas key="nc" />); poner(t("herramientas.ver"), <Instrumentos key="in" />);
     poner(cargo === 34, <EnPlan key="pl" modulos={["Registro de muestras y ensayos", "Informes de ensayo trazados al lote"]} />);
   } else if (p === "prevencion") {
-    poner(t("sst.ver"), <EventosSst key="sst" titulo={cargo === 50 ? "Eventos por investigar" : "Eventos de seguridad"} />); poner(cargo === 50 && t("habilitaciones.ver"), <HabilitacionesEquipo key="hb" />);
+    poner(t("sst.ver"), <EventosSst key="sst" titulo={cargo === 50 ? "Eventos por investigar" : "Eventos de seguridad"} soloAbiertos={cargo === 50} />); poner(cargo === 50 && t("habilitaciones.ver"), <HabilitacionesEquipo key="hb" />);
     poner(cargo !== 50, <EnPlan key="pl" modulos={cargo === 51 ? ["Observaciones y recomendaciones del comité", "Actas con seguimiento"] : cargo === 52 ? ["Registro de residuos y consumos", "Permisos ambientales y monitoreos"] : cargo === 53 ? ["Evaluaciones de puesto (sin datos clínicos)", "Medidas preventivas por puesto"] : ["Plan de emergencia y rol asignado", "Inspección de equipamiento y simulacros"]} />);
   }
-  bloques.push(<MisIndicadores key="ind" cargoId={cargo} />);
+  // si el rol no tiene bloques propios, su jornada tipo orienta qué hacer
+  if (bloques.length === 0) bloques.push(<MiJornada key="mj" cargoId={cargo} abierta />);
 
   return (
     <div>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: TIEMPO.pantalla, ease: CURVA }} className="mb-4 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[12.5px] text-gris">{hora < 12 ? "Buenos días" : hora < 20 ? "Buenas tardes" : "Buenas noches"}, {usuario?.nombre.split(" ")[0]} · {usuario?.cargo}</p>
+      <motion.header initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: TIEMPO.pantalla, ease: CURVA }} className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[13px] text-gris">{hora < 12 ? "Buenos días" : hora < 20 ? "Buenas tardes" : "Buenas noches"}, {usuario?.nombre.split(" ")[0]} · {usuario?.cargo}</p>
           <h1 className="t-pantalla mt-0.5">{exp.inicio}</h1>
-          <p className="mt-1 max-w-[80ch] text-[13px] text-gris">{exp.enfoque}</p>
+          <p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">{exp.enfoque}</p>
         </div>
         {acciones.length > 0 && (
-          <div>
-            <p className="t-etiqueta mb-1.5 text-right">Qué hacer</p>
-            <div className="flex flex-wrap justify-end gap-2">{acciones.map((a) => { const I = ICONO[a] ?? Play; return <Boton key={a} variante={a === acciones[0] ? "acento" : "secundario"} onClick={() => ir(RUTA[a])}><I className="size-4" />{SECCIONES[a].titulo}</Boton>; })}</div>
-          </div>
+          <nav aria-label="Acciones principales" className="flex flex-wrap gap-2">
+            {acciones.map((a, i) => { const I = ICONO[a] ?? Play; return <Boton key={a} tam="l" variante={i === 0 ? "acento" : "contorno"} onClick={() => ir(RUTA[a])}><I className="size-4" />{SECCIONES[a].titulo}</Boton>; })}
+          </nav>
         )}
-      </motion.div>
+      </motion.header>
+      {resumen.length > 0 && <Resumen items={resumen} />}
       <AtencionAhora />
-      <p className="t-etiqueta mb-2 mt-5">Qué está pasando</p>
-      <div className="grid gap-4 xl:grid-cols-3">
-        {bloques}
-        <MiJornada cargoId={cargo} abierta={bloques.length <= 3} />
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 text-[12px] text-gris">
+      <h2 className="t-etiqueta mb-2.5">Su trabajo de hoy</h2>
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">{bloques}</div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-linea-suave pt-3 text-[12px] text-gris">
         <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-acento" />{exp.alcance}</span>
         {vigila.length > 0 && <span>Este inicio vigila: {vigila.join(" · ")}.</span>}
+        <a href="#/cargo" className="font-medium text-acento hover:underline">Mi jornada y cómo se mide mi trabajo →</a>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Banknote, BarChart3, Bell, Boxes, LogIn, Briefcase, ChevronsLeft, ChevronsRight, ClipboardCheck, Cpu, Factory, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Moon, Network, ScrollText, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Truck, UserMinus, Users, Wrench, X, type LucideIcon, Activity } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Banknote, BarChart3, Bell, Boxes, LogIn, Briefcase, ChevronsLeft, ChevronsRight, ClipboardCheck, Cpu, Factory, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Moon, Network, ScrollText, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Sun, Truck, UserMinus, Users, Wrench, X, type LucideIcon, Activity } from "lucide-react";
 import type { NotificacionSima } from "@sima/cliente";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -61,7 +61,7 @@ function Lateral({ plegada, alNavegar }: { plegada: boolean; alNavegar?: () => v
         if (!visibles.length) return null;
         return (
           <div key={g.titulo} className="mb-3">
-            <p className={cx("t-etiqueta px-3 pb-1 pt-2 transition-opacity", plegada && "opacity-0")}>{g.titulo}</p>
+            {g.titulo !== "General" && <p className={cx("t-etiqueta px-3 pb-1 pt-2 transition-opacity", plegada && "opacity-0")}>{g.titulo}</p>}
             {visibles.map((i) => (
               <Link key={i.href} href={i.href} onClick={alNavegar} title={plegada ? i.titulo : undefined} aria-current={activa(i.href) ? "page" : undefined}
                 className={cx("relative flex h-9 items-center gap-3 rounded-md px-3 text-[13.5px] font-medium transition-colors duration-150", activa(i.href) ? "bg-papel-2 text-negro" : "text-gris hover:bg-papel-2/60 hover:text-negro")}>
@@ -97,13 +97,29 @@ function Pulso() {
   const produciendo = equipos.filter((e) => defEstado(e.estado).marcha).length;
   const criticos = equipos.filter((e) => defEstado(e.estado).critico).length;
   return (
-    <Link href="/planta" className="hidden h-9 items-center gap-2.5 rounded-md border border-linea-suave bg-papel px-3 text-[12.5px] md:flex" title="Estado de los equipos en vivo">
+    <Link href="/planta" className="hidden h-9 items-center gap-2.5 rounded-md border border-linea-suave bg-papel px-3 text-[12.5px] xl:flex" title="Estado de los equipos en vivo">
       <span className={cx("size-2 rounded-full", conexion === "conectado" ? "bg-verde" : conexion === "reconectando" ? "bg-ambar" : "bg-gris")} aria-hidden />
       <span className="text-gris">{conexion === "conectado" ? "En vivo" : conexion === "reconectando" ? "Reconectando" : "Sin enlace"}</span>
       <span className="h-4 w-px bg-linea" aria-hidden />
       <span><b className="num">{produciendo}</b><span className="text-gris">/{equipos.length} produciendo</span></span>
       {criticos > 0 && <span className="inline-flex items-center gap-1 font-semibold text-rojo"><AlertTriangle className="size-3.5" />{criticos}</span>}
     </Link>
+  );
+}
+
+/** Dónde estoy: grupo y pantalla actual según la ruta (la coincidencia más larga del menú). */
+function Ubicacion() {
+  const ruta = usePathname();
+  const items = GRUPOS.flatMap((g) => g.items.map((i) => ({ ...i, grupo: g.titulo })));
+  const actual = items.filter((i) => (i.href === "/" ? ruta === "/" : ruta.startsWith(i.href))).sort((a, b) => b.href.length - a.href.length)[0];
+  if (!actual) return null;
+  const sub = actual.href !== "/" && ruta !== actual.href;
+  return (
+    <nav aria-label="Ubicación" className="hidden min-w-0 items-center gap-2.5 md:flex">
+      {sub && <Link href={actual.href} className="grid size-9 shrink-0 place-items-center rounded-md border border-linea-suave bg-papel text-gris hover:text-negro" aria-label={`Volver a ${actual.titulo}`} title={`Volver a ${actual.titulo}`}><ArrowLeft className="size-4" /></Link>}
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-acento-claro text-acento"><actual.icono className="size-4" /></span>
+      <span className="min-w-0 leading-tight"><span className="block text-[11px] font-medium uppercase tracking-wider text-gris">{actual.href === "/" ? "Inicio" : actual.grupo}</span><span className="block truncate text-[14px] font-semibold">{actual.titulo}{sub ? " · detalle" : ""}</span></span>
+    </nav>
   );
 }
 
@@ -192,11 +208,12 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="min-h-dvh transition-[padding] duration-300 ease-out lg:pl-[var(--ancho-lateral)]" style={{ ["--ancho-lateral" as string]: `${ancho}px` }}>
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-linea-suave bg-fondo-2 px-4 lg:px-8">
           <button aria-label="Abrir menú" onClick={() => setMovil(true)} className="grid size-10 cursor-pointer place-items-center rounded-xl text-gris hover:text-negro lg:hidden"><Menu className="size-5" /></button>
-          <button onClick={abrirPaleta} className="flex h-9 min-w-0 max-w-[420px] flex-1 cursor-pointer items-center gap-2.5 rounded-md border border-linea-suave bg-chapa px-3 text-left text-[13px] text-gris transition-colors hover:border-linea">
-            <Search className="size-4 shrink-0" /><span className="truncate">Buscar pantallas, personas, equipos o PLC…</span>
+          <Ubicacion />
+          <button onClick={abrirPaleta} className="ml-auto flex h-9 min-w-0 max-w-[380px] flex-1 cursor-pointer items-center gap-2.5 rounded-md border border-linea-suave bg-chapa px-3 text-left text-[13px] text-gris transition-colors hover:border-linea">
+            <Search className="size-4 shrink-0" /><span className="truncate">Buscar pantalla, persona o equipo</span>
             <kbd className="ml-auto hidden rounded-md border border-linea px-1.5 py-0.5 text-[11px] sm:block">Ctrl K</kbd>
           </button>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center gap-2">
             {puede("planta") && <Pulso />}
             <button onClick={alternar} aria-label="Cambiar tema" title={tema === "claro" ? "Tema oscuro" : "Tema claro"} className="grid size-9 cursor-pointer place-items-center rounded-md border border-linea-suave bg-papel text-gris transition-colors hover:text-negro">
               {tema === "claro" ? <Moon className="size-4" /> : <Sun className="size-4" />}

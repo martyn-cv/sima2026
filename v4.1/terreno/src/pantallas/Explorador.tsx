@@ -48,7 +48,7 @@ export function Explorador() {
     <div className="relative">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="t-pantalla">Explorador de planta</h1>
+          <h1 className="t-pantalla">Equipos de planta</h1>
           <p className="mt-1 text-[13px] text-gris">{planta.nombre} · {planta.areas.length} áreas · {planta.areas.reduce((n, a) => n + a.lineas.length, 0)} líneas · {todos.length} equipos</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

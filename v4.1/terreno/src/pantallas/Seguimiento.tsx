@@ -35,7 +35,7 @@ export function Seguimiento() {
   const filas = datos?.[grupo] ?? [];
   return (
     <div className="grid gap-4">
-      <header><h1 className="t-pantalla">Seguimiento del departamento</h1><p className="text-[12.5px] text-gris">Órdenes por estado, lo que los técnicos informaron y los equipos detenidos. Se actualiza solo.</p></header>
+      <header><h1 className="t-pantalla">Seguimiento de OT</h1><p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">Órdenes por estado, lo que los técnicos informaron y los equipos detenidos. Se actualiza solo.</p></header>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" role="tablist" aria-label="Grupos de órdenes">
         {GRUPOS.map(([k, t, I, c]) => (
           <button key={k} role="tab" aria-selected={grupo === k} onClick={() => setGrupo(k)} className={cx("tarjeta relative cursor-pointer overflow-hidden px-3 py-2.5 text-left transition-colors duration-150", grupo === k ? "border-acento/60 bg-papel-2" : "hover:border-linea")}>

@@ -1,4 +1,4 @@
-# SIMA · Sistema de diseño e interfaz (4.1.1)
+# SIMA · Sistema de diseño e interfaz (4.1.1 · rediseño de experiencia)
 
 Este documento explica cómo está construida la interfaz de SIMA Desktop, SIMA Web y SIMA PLC Simulator después del
 rediseño: los tokens, los componentes comunes, cómo se diferencian las plataformas, cómo se muestran los estados de los
@@ -87,23 +87,37 @@ atención inmediata (`critico`). Acepta también el vocabulario anterior de los 
 
 Tema oscuro por defecto (se puede cambiar a claro desde el perfil), mayor densidad, pensado para 1366×768 o más.
 
-- **Barra lateral** (`shell.tsx`): logo, identificación del espacio (familia del cargo), buscador, módulos del cargo
-  agrupados (Mi trabajo, Planta, Turno, Personal) con grupos plegables, indicador de pantalla activa, contadores de
-  pendientes (órdenes asignadas o por firmar, órdenes sin asignar para planificación, equipos en falla), accesos rápidos
-  (reportar falla, condición insegura) y botón para contraer o expandir (se recuerda en el equipo). El ancho se ajusta
-  arrastrando el borde (200–380 px, doble clic restablece, flechas del teclado) y cada entrada muestra su nombre
-  completo como ayuda emergente.
-- **Barra superior:** ruta (miga de pan), buscador global `Ctrl K` (pantallas, equipos y órdenes), aviso de equipos en
-  falla, conexión con el servidor, turno, fecha y hora, centro de notificaciones y menú de perfil (tema, mi cargo,
-  cerrar sesión).
+Rediseño de experiencia (detalle y decisiones en `docs/REDISENO_UX.md`): cada pantalla responde **¿dónde
+estoy?** (ubicación en la barra superior), **¿qué puedo hacer aquí?** (guía «Cómo se usa») y **¿cuál es el siguiente
+paso?** (botón destacado o bloque «Su siguiente tarea»).
+
+- **Barra lateral** (`shell.tsx`): logo (vuelve al inicio), «Inicio» arriba y solo, y las secciones del cargo agrupadas
+  por función (Mi trabajo, Planta, Turno y recursos, Mi cuenta) sin grupos plegables; entradas de 36 px con indicador de
+  pantalla activa y contadores de pendientes. Al pie, fijas para todos: **Reportar falla** (si el cargo puede crear
+  órdenes) y **Condición insegura**. Se contrae (se recuerda en el equipo) y el ancho se ajusta arrastrando el borde
+  (208–360 px, doble clic restablece, flechas del teclado).
+- **Barra superior:** botón **Volver** (a la lista si hay un detalle abierto, o al inicio), **ubicación** (grupo,
+  pantalla con su icono y el equipo u orden abierta), **Cómo se usa** (qué se puede hacer y pasos, se cierra con Esc),
+  buscador `Ctrl K`, aviso de equipos en falla, aviso de conexión (solo si se pierde), notificaciones y perfil (nombre,
+  turno, tema, mi cargo, cerrar sesión).
 - **Franja de alerta crítica:** las alarmas críticas y los avisos críticos dirigidos a la persona aparecen de inmediato
   bajo la barra superior, con enlace al equipo.
 - **Barra de estado:** servidor, sincronización de la cola sin conexión, antigüedad del último dato, PLC en marcha y
-  marca de planta simulada, versión.
-- **Inicio por cargo** (`pantallas/Rol.tsx`): «Requiere su atención» (equipos críticos, firmas de liberación,
-  aprobaciones, OT asignadas, habilitaciones vencidas o por vencer, notificaciones importantes, envíos sin sincronizar),
-  «Qué hacer» (acciones del cargo) y «Qué está pasando» (bloques del cargo).
-- **Explorador de planta** (`pantallas/Explorador.tsx`): árbol de áreas y líneas, y un **mapa SVG** de cada línea con los
+  marca de planta simulada, fecha y hora, versión.
+- **Inicio por cargo** (`pantallas/Rol.tsx`), ordenado por importancia: encabezado con el nombre del inicio del cargo y
+  hasta tres acciones (la primera destacada); **resumen** de cifras del rol, cada una lleva a donde se actúa;
+  **Lo urgente ahora** (equipos críticos, firmas, aprobaciones, OT asignadas, habilitaciones, notificaciones
+  importantes, envíos sin sincronizar); **Su trabajo de hoy** (bloques del cargo). «Mi jornada» y «Cómo se mide mi
+  trabajo» pasaron a **Mi cargo**.
+  - Técnico: OT asignadas, urgentes, en ejecución, por liberar y equipos en falla; **Su siguiente tarea** (la OT a
+    atender con la instrucción del paso y los botones para abrirla o ver el equipo y sus manuales), habilitaciones,
+    asignadas y disponibles de su especialidad, equipos que requieren atención, últimas notificaciones y stock crítico.
+  - Supervisión y jefatura de mantenimiento: equipos produciendo, OT sin técnico, intervenciones en curso, equipos por
+    liberar y técnicos disponibles; equipos por liberar, **técnicos disponibles ahora**, **trabajo en curso**, carga de
+    la cuadrilla, **calendario de hoy**, equipos que requieren atención y habilitaciones del equipo.
+  - Prevención: eventos por investigar, en investigación, accidentes y cierres de 30 días; «Eventos por investigar»
+    muestra solo los abiertos.
+- **Equipos de planta** (`pantallas/Explorador.tsx`, antes «Explorador de planta»): árbol de áreas y líneas, y un **mapa SVG** de cada línea con los
   controladores, la red, las máquinas (pictograma por tipo), sus sensores (puntos de color con su valor al pasar el
   ratón) y la cinta que las une (se anima solo si el equipo de origen produce). Distingue dato en vivo de PLC físico,
   planta simulada (trama) y sin conexión (borde discontinuo, «sin datos»). Es una vista de consulta: no envía órdenes.
@@ -115,7 +129,7 @@ Tema oscuro por defecto (se puede cambiar a claro desde el perfil), mayor densid
   liberación. El paso de pruebas registra cada prueba (conforme o no) y exige que la última sea conforme para pedir la
   liberación; se marca si la intervención afecta la seguridad o la calidad (agrega esas firmas). Lo escrito se guarda
   como borrador en el equipo y se avisa antes de cerrar la ventana con trabajo sin registrar.
-- **Planificación de mantenimiento** (`pantallas/Calendario.tsx`): calendario semanal, por técnico (día), mensual y de
+- **Calendario y asignación** (`pantallas/Calendario.tsx`): calendario semanal, por técnico (día), mensual y de
   carga; arrastrar una orden desde «Por programar» abre la asignación (responsable con turno, LOTO y horas,
   colaboradores, horario, duración, fecha límite, prioridad, especialidad, instrucciones, herramientas, repuestos
   compatibles, procedimientos, resultados y pruebas) con disponibilidad revisada en vivo; mover o estirar un bloque
@@ -123,7 +137,7 @@ Tema oscuro por defecto (se puede cambiar a claro desde el perfil), mayor densid
   capacitación y «ocupado» (otra área, sin detalle).
 - **Tarea asignada y bitácora** (`pantallas/Bitacora.tsx`): el técnico ve lo que dejó la jefatura y confirma la
   recepción; la bitácora jefe–técnico (avance, problema, ayuda, recursos, tiempo, revisión) queda en la orden y avisa.
-- **Seguimiento del departamento** (`pantallas/Seguimiento.tsx`): órdenes sin asignar, sin confirmar, atrasadas, en
+- **Seguimiento de OT** (`pantallas/Seguimiento.tsx`): órdenes sin asignar, sin confirmar, atrasadas, en
   ejecución, por liberar, preventivas y cerradas, con acciones en la fila; avisos de técnicos, equipos detenidos y fallas
   recurrentes.
 - **Pañol** (`pantallas/PanolV2.tsx`): físico, reservado y disponible; solicitudes con revisión, reserva con vigencia,
@@ -137,8 +151,12 @@ Tema oscuro por defecto (se puede cambiar a claro desde el perfil), mayor densid
 
 Tema claro por defecto (se puede cambiar a oscuro), identidad de gestión, distinta de la estación de planta.
 
-- Marco sobrio (`components/Shell.tsx`): menú por capacidades sin rebotes ni brillos, resumen de planta en la barra
-  superior (en vivo, equipos produciendo, equipos en falla), centro de notificaciones compartido.
+- Marco sobrio (`components/Shell.tsx`): menú por capacidades con «Inicio» arriba y solo, **ubicación** en la barra
+  superior (grupo y pantalla, con botón para volver cuando se está en un detalle), resumen de planta (pantallas anchas),
+  centro de notificaciones compartido.
+- **Inicio por perfil** (`components/inicio.tsx`): el título dice el trabajo del perfil (Personas, Gestión de planta,
+  Administración de planta, Producción, Calidad, Despachos) y debajo van sus tareas principales como accesos directos
+  (solo las pantallas que el servidor le permite); luego la bandeja de firmas y los módulos del perfil.
 - Ingreso propio (`app/login/page.tsx`) con las mismas garantías que Desktop y la indicación de que la operación en
   terreno se hace en SIMA Desktop.
 - **Cuentas de acceso:** autorización y revocación por plataforma, con motivo obligatorio; muestra quién autorizó, cuándo

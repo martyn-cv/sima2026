@@ -31,7 +31,7 @@ export function Capacitaciones() {
   return (
     <div className="grid gap-4">
       <header className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto"><h1 className="t-pantalla">Charlas y capacitaciones</h1><p className="text-[12.5px] text-gris">Al convocar, SIMA revisa la agenda de cada persona en el calendario común. Asistir no certifica: la certificación se registra aparte.</p></div>
+        <div className="mr-auto"><h1 className="t-pantalla">Charlas y capacitaciones</h1><p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">Al convocar, SIMA revisa la agenda de cada persona en el calendario común. Asistir no certifica: la certificación se registra aparte.</p></div>
         <Boton variante="acento" onClick={() => setProgramar(true)}><CalendarPlus className="size-4" />Programar actividad</Boton>
       </header>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -237,7 +237,7 @@ export function MiAgenda() {
   const hoy = new Date().toDateString();
   return (
     <div className="grid max-w-[920px] gap-4">
-      <header><h1 className="t-pantalla">Mi agenda</h1><p className="text-[12.5px] text-gris">Todo lo que tiene programado, venga de mantenimiento, prevención o producción. Confirme o justifique las convocatorias.</p></header>
+      <header><h1 className="t-pantalla">Mi agenda</h1><p className="mt-1 max-w-[80ch] text-[13.5px] text-gris">Todo lo que tiene programado, venga de mantenimiento, prevención o producción. Confirme o justifique las convocatorias.</p></header>
       {ag.isError ? <EstadoVista tipo="error" texto="No se pudo cargar su agenda." /> : ag.isLoading ? <Esqueleto className="h-48" /> : dias.length === 0 ? <div className="tarjeta p-8"><EstadoVista tipo="vacio" titulo="Sin actividades" texto="No tiene trabajos ni capacitaciones programados en los próximos 30 días." /></div> : dias.map(([k, items]) => (
         <section key={k} className="grid gap-2">
           <p className={cx("t-etiqueta", k === hoy && "text-acento")}>{k === hoy ? "Hoy · " : ""}{new Date(items[0].inicio).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })}</p>

@@ -11,6 +11,7 @@ import { clp, fecha, hace, num, periodoLegible } from "@sima/cliente";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { usePlanta } from "@/lib/planta";
+import { GRUPOS } from "./Shell";
 import { Avatar, BarrasH, Boton, Chip, Chispa, CURVA, Cuenta, Dona, Esqueleto, GraficoArea, Kpi, Tarjeta, cx, defEstado, mensajeDe, useAviso } from "@/components/ui";
 
 // ------------------------------------------------------------------------------------------------ tipos de las respuestas
@@ -76,30 +77,58 @@ const cargaBloque = <div className="grid gap-4 md:grid-cols-4"><Esqueleto classN
 // ------------------------------------------------------------------------------------------------ cabecera viva
 function saludo(h: number) { return h < 6 ? "Buenas noches" : h < 13 ? "Buenos días" : h < 20 ? "Buenas tardes" : "Buenas noches"; }
 
+/** Título del inicio y tareas principales de cada perfil: responde «dónde estoy» y «qué hago primero». */
+const INICIO: Record<string, { titulo: string; enfoque: string; acciones: string[] }> = {
+  gerencia: { titulo: "Gestión de planta", enfoque: "Estado de la planta, indicadores, aprobaciones y dotación.", acciones: ["/indicadores", "/planta", "/mantenimiento", "/trabajadores"] },
+  finanzas_adm: { titulo: "Administración de planta", enfoque: "Remuneraciones, cuentas de acceso, permisos y control.", acciones: ["/remuneraciones", "/cuentas", "/permisos", "/auditoria"] },
+  produccion_ing: { titulo: "Producción", enfoque: "Órdenes de producción, estado de los equipos y calidad.", acciones: ["/produccion", "/planta", "/calidad"] },
+  calidad_gestion: { titulo: "Calidad", enfoque: "No conformidades, lotes retenidos y liberaciones por firmar.", acciones: ["/calidad", "/produccion", "/planta"] },
+  rrhh: { titulo: "Personas", enfoque: "Dotación, contratos por vencer, cuentas de acceso y habilitaciones.", acciones: ["/trabajadores", "/contratos", "/cuentas", "/remuneraciones"] },
+  logistica: { titulo: "Despachos", enfoque: "Despachos a clientes y lotes listos para salir.", acciones: ["/logistica", "/produccion", "/calidad"] },
+  comercial: { titulo: "Clientes y despachos", enfoque: "Pedidos en producción y despachos a clientes.", acciones: ["/logistica", "/produccion"] },
+};
+
 export function Cabecera({ panel }: { panel?: Panel }) {
-  const { usuario, tiene } = useAuth();
+  const { usuario, tiene, puede } = useAuth();
   const { equipos, conexion } = usePlanta();
   const [ahora, setAhora] = useState<Date | null>(null);
   useEffect(() => { setAhora(new Date()); const t = setInterval(() => setAhora(new Date()), 30_000); return () => clearInterval(t); }, []);
   const produciendo = equipos.filter((e) => defEstado(e.estado).marcha).length;
   const criticos = equipos.filter((e) => defEstado(e.estado).critico).length;
   const nombre = usuario?.nombre.split(" ")[0] ?? "";
+  const def = INICIO[usuario?.perfil ?? ""] ?? { titulo: "Inicio", enfoque: "Resumen de lo que su cargo necesita.", acciones: [] };
+  // accesos directos: solo pantallas que el servidor le permite a este cargo
+  const items = GRUPOS.flatMap((g) => g.items);
+  const acciones = def.acciones.map((h) => items.find((i) => i.href === h)).filter((i): i is NonNullable<typeof i> => !!i && (!i.recurso || puede(i.recurso)));
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="text-[12.5px] text-gris" suppressHydrationWarning>{ahora ? `${saludo(ahora.getHours())} · ${ahora.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })}` : " "}</p>
-        <h1 className="t-pantalla mt-0.5">Hola, {nombre}</h1>
-        <p className="text-[13px] text-gris">{usuario?.cargo}</p>
-      </div>
-      {tiene("planta.ver") && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cx("inline-flex h-8 items-center gap-2 rounded-md border px-3 text-[12.5px] font-medium", conexion === "conectado" ? "border-linea-suave bg-papel text-verde" : "border-ambar/40 bg-ambar-claro text-ambar")}>
-            <span className={cx("size-2 rounded-full", conexion === "conectado" ? "bg-verde" : conexion === "reconectando" ? "bg-ambar" : "bg-rojo")} />{conexion === "conectado" ? "Datos en vivo" : conexion === "reconectando" ? "Reconectando" : "Sin conexión en vivo"}
-          </span>
-          <Link href="/planta" className="inline-flex h-8 items-center gap-2 rounded-md border border-linea-suave bg-papel px-3 text-[12.5px] hover:border-linea"><Activity className="size-3.5 text-gris" /><b className="num">{produciendo}</b> de {equipos.length} equipos produciendo</Link>
-          {criticos > 0 && <Link href="/planta" className="inline-flex h-8 items-center gap-2 rounded-md border border-rojo/40 bg-rojo-claro px-3 text-[12.5px] font-semibold text-rojo"><AlertTriangle className="size-3.5" />{criticos} en falla o bloqueados</Link>}
-          {panel?.planta && panel.planta.alarmasCriticas > 0 && <Link href="/planta" className="inline-flex h-8 items-center gap-2 rounded-md border border-rojo/40 bg-rojo-claro px-3 text-[12.5px] font-semibold text-rojo"><AlertTriangle className="size-3.5" />{panel.planta.alarmasCriticas} alarmas críticas</Link>}
+    <header className="mb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[13px] text-gris" suppressHydrationWarning>{ahora ? `${saludo(ahora.getHours())}, ${nombre} · ${ahora.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })}` : " "}</p>
+          <h1 className="t-pantalla mt-0.5">{def.titulo}</h1>
+          <p className="mt-1 text-[13.5px] text-gris">{def.enfoque} <span className="text-apagado">· {usuario?.cargo}</span></p>
         </div>
+        {tiene("planta.ver") && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cx("inline-flex h-8 items-center gap-2 rounded-md border px-3 text-[12.5px] font-medium", conexion === "conectado" ? "border-linea-suave bg-papel text-verde" : "border-ambar/40 bg-ambar-claro text-ambar")}>
+              <span className={cx("size-2 rounded-full", conexion === "conectado" ? "bg-verde" : conexion === "reconectando" ? "bg-ambar" : "bg-rojo")} />{conexion === "conectado" ? "Datos en vivo" : conexion === "reconectando" ? "Reconectando" : "Sin conexión en vivo"}
+            </span>
+            <Link href="/planta" className="inline-flex h-8 items-center gap-2 rounded-md border border-linea-suave bg-papel px-3 text-[12.5px] hover:border-linea"><Activity className="size-3.5 text-gris" /><b className="num">{produciendo}</b> de {equipos.length} equipos produciendo</Link>
+            {criticos > 0 && <Link href="/planta" className="inline-flex h-8 items-center gap-2 rounded-md border border-rojo/40 bg-rojo-claro px-3 text-[12.5px] font-semibold text-rojo"><AlertTriangle className="size-3.5" />{criticos} en falla o bloqueados</Link>}
+            {panel?.planta && panel.planta.alarmasCriticas > 0 && <Link href="/planta" className="inline-flex h-8 items-center gap-2 rounded-md border border-rojo/40 bg-rojo-claro px-3 text-[12.5px] font-semibold text-rojo"><AlertTriangle className="size-3.5" />{panel.planta.alarmasCriticas} alarmas críticas</Link>}
+          </div>
+        )}
+      </div>
+      {acciones.length > 0 && (
+        <nav aria-label="Tareas principales" className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {acciones.map((a, i) => (
+            <Link key={a.href} href={a.href} className={cx("group flex min-h-14 items-center gap-3 rounded-md border px-4 py-2.5 transition-colors duration-150", i === 0 ? "border-acento/50 bg-acento-claro hover:border-acento" : "border-linea-suave bg-papel hover:border-linea")}>
+              <a.icono className={cx("size-[18px] shrink-0", i === 0 ? "text-acento" : "text-gris")} strokeWidth={1.8} />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{a.titulo}</span>{a.detalle && <span className="block truncate text-[12px] text-gris">{a.detalle}</span>}</span>
+              <ArrowRight className="size-4 shrink-0 text-apagado transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-acento" />
+            </Link>
+          ))}
+        </nav>
       )}
     </header>
   );

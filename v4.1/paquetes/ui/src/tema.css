@@ -150,7 +150,7 @@ body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit
 * { scrollbar-width: thin; scrollbar-color: var(--s-borde) transparent; }
 
 /* jerarquía tipográfica: título de pantalla, encabezado de sección, etiqueta, dato técnico */
-.t-pantalla { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.t-pantalla { font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
 .t-seccion { font-size: 14px; line-height: 20px; font-weight: 600; }
 .t-etiqueta { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--s-tenue); }
 .t-kpi { font-family: var(--font-display); font-size: 26px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }

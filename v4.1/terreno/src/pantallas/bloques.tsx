@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, Cpu, Gauge, HardHat, Minus, Package, Plus, ShieldAlert, Users, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowRight, Inbox, BadgeCheck, CalendarDays, CheckCircle2, Cpu, Gauge, HardHat, Minus, Package, Plus, ShieldAlert, Users, Wrench } from "lucide-react";
 import type { Equipo, PlcResumen } from "@sima/cliente";
 import { BarrasH, Boton, Chip, Dona, Esqueleto, EstadoEquipo, Maquina, Medidor, TIEMPO, cx, defEstado, mensajeDe, useAviso } from "@sima/ui";
 import { api } from "../lib/api";
@@ -42,7 +42,8 @@ export function Bloque({ titulo, icono, enlace, children, className, accion }: {
     </motion.section>
   );
 }
-function Vacio({ texto }: { texto: string }) { return <p className="my-auto rounded-md border border-dashed border-linea p-5 text-center text-[12.5px] text-gris">{texto}</p>; }
+/** Estado vacío de un bloque: alineado arriba y neutro (no es un error ni una confirmación), sin dejar un hueco. */
+export function Vacio({ texto }: { texto: string }) { return <p className="flex items-start gap-2.5 rounded-md border border-dashed border-linea px-4 py-3.5 text-[13px] text-gris"><Inbox className="mt-0.5 size-4 shrink-0 text-apagado" />{texto}</p>; }
 export function Cifra({ valor, texto, tono, icono }: { valor: ReactNode; texto: string; tono?: "rojo" | "ambar" | "verde" | "acento"; icono?: ReactNode }) {
   const c = tono ? `var(--s-${tono === "acento" ? "acento" : tono})` : "var(--s-texto)";
   return (
@@ -360,8 +361,8 @@ export function Instrumentos({ completo }: { completo?: boolean }) {
   return (
     <Bloque titulo="Instrumentos que requieren calibración" icono={<Gauge className="size-4" />} enlace={completo ? undefined : { t: "Todos", r: "/calibraciones" }} className={completo ? "xl:col-span-3" : undefined}>
       {!data ? <Esqueleto className="h-32" /> : (
-        <ul className="grid gap-2 md:grid-cols-2">{lista.slice(0, completo ? 100 : 6).map((h) => { const venc = (h.dias ?? 0) < 0, pronto = !venc && (h.dias ?? 99) <= 30; return (
-          <li key={h.id} className={cx("flex items-center gap-3 rounded-xl border px-3 py-2.5", venc ? "border-rojo/40 bg-rojo-claro" : pronto ? "border-ambar/40 bg-ambar-claro" : "border-linea-suave")}>
+        <ul className={cx("grid gap-2", completo ? "md:grid-cols-2" : "grid-cols-[minmax(0,1fr)]")}>{lista.slice(0, completo ? 100 : 6).map((h) => { const venc = (h.dias ?? 0) < 0, pronto = !venc && (h.dias ?? 99) <= 30; return (
+          <li key={h.id} className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2.5", venc ? "border-rojo/40 bg-rojo-claro" : pronto ? "border-ambar/40 bg-ambar-claro" : "border-linea-suave")}>
             <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-medium">{h.nombre}</span><span className="text-[12px] text-gris">{h.codigo} · {h.proxima ? `vence ${new Date(h.proxima + "T12:00").toLocaleDateString("es-CL")}` : "sin fecha"}</span></span>
             <span className={cx("num text-[12.5px] font-semibold", venc ? "text-rojo" : pronto ? "text-ambar" : "text-verde")}>{h.dias == null ? "—" : venc ? `vencida ${-h.dias} d` : `${h.dias} d`}</span>
             {puede && (venc || pronto || completo) && <Boton tam="s" variante="acento" disabled={cal.isPending} onClick={() => cal.mutate(h.id)}>Registrar calibración</Boton>}
@@ -389,12 +390,15 @@ export function StockCritico({ completo }: { completo?: boolean }) {
 }
 
 // ------------------------------------------------------------------------------------------------ seguridad
-export function EventosSst({ titulo = "Eventos de seguridad" }: { titulo?: string }) {
+export function EventosSst({ titulo = "Eventos de seguridad", soloAbiertos }: { titulo?: string; soloAbiertos?: boolean }) {
   const { data } = useQuery({ queryKey: ["sst", "incidentes"], queryFn: () => api.get<Incidente[]>("/api/sst/incidentes"), refetchInterval: 30_000 });
+  // primero lo abierto (por investigar), luego lo más reciente; con «soloAbiertos» los cerrados no aparecen
+  const abiertos = (data ?? []).filter((i) => i.estado !== "cerrado");
+  const lista = soloAbiertos ? abiertos : [...abiertos, ...(data ?? []).filter((i) => i.estado === "cerrado")];
   return (
-    <Bloque titulo={titulo} icono={<HardHat className="size-4" />} enlace={{ t: "Seguridad", r: "/seguridad" }}>
-      {!data ? <Esqueleto className="h-24" /> : data.length === 0 ? <Vacio texto="Sin eventos registrados." /> : (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{data.slice(0, 6).map((i) => <li key={i.id} className="flex items-center gap-3 rounded-xl border border-linea-suave px-3 py-2 text-[13px]"><span className="size-2 rounded-full" style={{ background: i.tipo === "accidente" ? "var(--s-rojo)" : i.estado === "cerrado" ? "var(--s-verde)" : "var(--s-ambar)" }} /><span className="min-w-0 flex-1 truncate">{TIPO_SST[i.tipo]} · {i.zona}</span><span className="text-[11.5px] text-gris">{i.estado} · {hace(i.fecha)}</span></li>)}</ul>
+    <Bloque titulo={`${titulo} · ${abiertos.length}`} icono={<HardHat className="size-4" />} enlace={{ t: "Seguridad", r: "/seguridad" }}>
+      {!data ? <Esqueleto className="h-24" /> : lista.length === 0 ? <Vacio texto={soloAbiertos ? "No hay eventos abiertos. Todos los reportes tienen su cierre con medidas de control." : "Sin eventos registrados."} /> : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{lista.slice(0, 6).map((i) => <li key={i.id}><button onClick={() => ir("/seguridad")} className="flex w-full cursor-pointer items-center gap-3 rounded-md border border-linea-suave px-3 py-2 text-left text-[13px] hover:border-linea"><span className="size-2 shrink-0 rounded-full" style={{ background: i.tipo === "accidente" ? "var(--s-rojo)" : i.estado === "cerrado" ? "var(--s-verde)" : "var(--s-ambar)" }} /><span className="min-w-0 flex-1 truncate">{TIPO_SST[i.tipo]} · {i.zona}</span><span className="shrink-0 text-[11.5px] text-gris">{i.estado} · {hace(i.fecha)}</span></button></li>)}</ul>
       )}
     </Bloque>
   );
