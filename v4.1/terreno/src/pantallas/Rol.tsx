@@ -317,6 +317,27 @@ function TrabajoEnCurso() {
   );
 }
 
+/** HU4 (PBI-07): OT de equipos críticos o de prioridad crítica sin avance por 4 horas o más. */
+interface SinAvance { umbralHoras: number; ordenes: { id: number; codigo: string; titulo: string; equipo: string; equipoNombre: string; estado: string; asignado?: string | null; horas: number }[] }
+export const useSinAvance = (activo: boolean) => useQuery({ queryKey: ["mantenimiento", "sin-avance"], queryFn: () => api.get<SinAvance>("/api/mantenimiento/sin-avance"), enabled: activo, refetchInterval: 60_000 });
+const horasTexto = (h: number) => (h < 48 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d`);
+function OtSinAvance() {
+  const { data, isError } = useSinAvance(true);
+  const l = data?.ordenes ?? [];
+  return (
+    <Bloque titulo={`OT críticas sin avance · ${l.length}`} icono={<AlertTriangle className="size-4" />} enlace={{ t: "Seguimiento", r: "/seguimiento" }}>
+      {isError ? <p className="text-[13px] text-gris">No se pudo consultar.</p> : !data ? <Esqueleto className="h-24" /> : l.length === 0 ? <Vacio texto={`Todas las órdenes de equipos críticos registraron avance en las últimas ${data.umbralHoras} horas.`} /> : (
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">{l.slice(0, 6).map((o) => (
+          <li key={o.id}><button onClick={() => ir(`/mantenimiento?orden=${o.id}`)} className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-ambar/40 bg-ambar-claro px-3 py-2 text-left hover:border-ambar">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{o.codigo} · {o.equipo} — {o.titulo}</span><span className="block truncate text-[11.5px] text-gris">{o.asignado ?? "sin técnico"} · {o.estado === "en_curso" ? "en ejecución" : "abierta"}</span></span>
+            <span className="num shrink-0 text-[12.5px] font-semibold text-ambar">{horasTexto(o.horas)}</span>
+          </button></li>))}</ul>
+      )}
+      {data && <p className="mt-2.5 text-[11.5px] text-gris">Umbral: {data.umbralHoras} h sin registros. Supervisión recibe la alerta una vez; un avance nuevo reinicia el contador.</p>}
+    </Bloque>
+  );
+}
+
 /** Lo programado hoy en el calendario común de mantenimiento. */
 function AgendaHoy() {
   const desde = new Date(); desde.setHours(0, 0, 0, 0);
@@ -355,7 +376,10 @@ function AtencionAhora() {
   const pendientes = usePendientes();
   const firma = t("ordenes.aprobar") || t("plc.aprobar") || t("sst.gestionar") || t("calidad.aprobar") || ["equipos.liberar_tecnica", "equipos.liberar_seguridad", "equipos.liberar_calidad", "equipos.confirmar_produccion"].some(t);
   const apr = useQuery({ queryKey: ["aprobaciones"], queryFn: () => api.get<AprobacionItem[]>("/api/aprobaciones"), enabled: firma, refetchInterval: 30_000 });
+  const sinAvance = useSinAvance(t("ordenes.asignar") || t("ordenes.aprobar"));
   const items: ItemAtencion[] = [];
+  const sa = sinAvance.data?.ordenes ?? [];
+  if (sa.length) items.push({ clave: "sa", nivel: "aviso", icono: AlertTriangle, destino: sa.length === 1 ? `/mantenimiento?orden=${sa[0].id}` : "/", texto: sa.length === 1 ? `${sa[0].codigo} · ${sa[0].equipo} lleva ${horasTexto(sa[0].horas)} sin avance` : `${sa.length} OT de equipos críticos sin avance por más de ${sinAvance.data!.umbralHoras} h`, detalle: sa.slice(0, 4).map((o) => o.codigo).join(", ") });
   const criticos = t("planta.ver") ? equipos.filter((e) => defEstado(e.estado).critico) : [];
   if (criticos.length) items.push({ clave: "eq", nivel: "critico", icono: XOctagon, destino: criticos.length === 1 ? `/explorador?equipo=${criticos[0].codigo}` : "/alertas", texto: criticos.length === 1 ? `${criticos[0].codigo} ${criticos[0].nombre}: ${defEstado(criticos[0].estado).etiqueta.toLowerCase()}` : `${criticos.length} equipos en falla o bloqueados por seguridad`, detalle: criticos.length > 1 ? criticos.slice(0, 4).map((e) => e.codigo).join(", ") : undefined });
   const lib = (apr.data ?? []).filter((a) => a.tipo === "liberacion");
@@ -469,13 +493,13 @@ export function InicioRol() {
     poner(t("ordenes.ver"), <MisOt key="mo" />); poner(t("planta.ver"), <EquiposAtencion key="ea" />);
     poner(true, <UltimasNotificaciones key="un" />); poner(t("repuestos.ver"), <StockCritico key="sk" />);
   } else if (p === "supervisor_mant") {
-    poner(true, <PorVerificar key="pv" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <TrabajoEnCurso key="tc" />);
+    poner(true, <OtSinAvance key="sa" />); poner(true, <PorVerificar key="pv" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <TrabajoEnCurso key="tc" />);
     poner(true, <CargaCuadrilla key="cc" />); poner(true, <AgendaHoy key="ah" />);
     poner(t("planta.ver"), <EquiposAtencion key="ea" />); poner(t("planta.ver"), <EstadoEquipos key="eq" />); poner(t("habilitaciones.ver"), <HabilitacionesEquipo key="hb" />);
   } else if (p === "jefe_mant" && cargo === 24) {                // planificación
     poner(true, <SemanaOt key="sm" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <CargaCuadrilla key="cc" />); poner(t("repuestos.ver"), <StockCritico key="sk" />);
   } else if (p === "jefe_mant") {
-    poner(t("ordenes.aprobar"), <PorVerificar key="pv" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <AgendaHoy key="ah" />);
+    poner(true, <OtSinAvance key="sa" />); poner(t("ordenes.aprobar"), <PorVerificar key="pv" />); poner(t("ordenes.asignar"), <TecnicosDisponibles key="td" />); poner(true, <AgendaHoy key="ah" />);
     poner(true, <GestionMantenimiento key="gm" />); poner(true, <CargaCuadrilla key="cc" />); poner(true, <TrabajoEnCurso key="tc" />);
   } else if (p === "confiabilidad") {
     poner(t("planta.ver"), <RankingCondicion key="rc" />); poner(true, <ChecklistPendiente key="ck" titulo="Rutas e inspecciones pendientes" />); poner(t("ordenes.ver"), <MisOt key="mo" />); poner(true, <MisHabilitaciones key="mh" />);

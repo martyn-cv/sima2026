@@ -232,6 +232,20 @@ public static class EndpointsCalendario
             return Results.Created($"/api/ordenes/{o.Id}/bitacora", new { c.Id, o.RecibidaEn });
         });
 
+        // ------------------------------------------------------------------------------------ OT críticas sin avance (HU4 · PBI-07)
+        g.MapGet("/mantenimiento/sin-avance", async (ClaimsPrincipal u, SimaDb db) =>
+        {
+            var s = u.S();
+            if (!s.Tiene("ordenes.asignar") && !s.Tiene("ordenes.aprobar")) return Ayudas.Sin();
+            var nombres = await db.Trabajadores.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Nombres + " " + t.ApellidoPaterno);
+            var lista = await Inactividad.CalcularAsync(db, DateTime.UtcNow);
+            return Results.Ok(new
+            {
+                umbralHoras = Inactividad.Umbral.TotalHours,
+                ordenes = lista.Select(x => new { x.Id, x.Codigo, x.Titulo, x.Prioridad, x.Estado, x.Equipo, x.EquipoNombre, x.Criticidad, asignado = x.AsignadoAId is null ? null : nombres.GetValueOrDefault(x.AsignadoAId), x.UltimoAvance, x.Horas }),
+            });
+        });
+
         // ------------------------------------------------------------------------------------ seguimiento del departamento
         g.MapGet("/mantenimiento/seguimiento", async (ClaimsPrincipal u, SimaDb db) =>
         {

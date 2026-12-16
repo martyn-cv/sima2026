@@ -26,6 +26,7 @@ builder.Services.AddScoped<ProcesadorTelemetria>();
 builder.Services.AddScoped<IngestaEventos>();
 builder.Services.AddHostedService<SimuladorInterno>();
 builder.Services.AddHostedService<MotorSimulacion>();
+builder.Services.AddHostedService<VigilanteInactividad>();
 builder.Services.AddSignalR();
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>

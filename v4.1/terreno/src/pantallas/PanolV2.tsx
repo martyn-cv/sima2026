@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { tiene } from "../roles";
 import type { Ot } from "./bloques";
+import { ConsumoPorEquipo } from "./Consumo";
 
 interface ItemRep { id: number; codigo: string; nombre: string; tipo: string; bodega: string; ubicacion: string; fisico: number; reservado: number; disponible: number; stockMinimo: number; critico: boolean; estado: string }
 interface ItemHer { id: number; codigo: string; nombre: string; estado: string; retiradaPor?: string | null; retiradaPorId?: string | null; retiradaEn?: string | null; proximaCalibracion?: string | null; requiereCalibracion: boolean }
@@ -13,7 +14,7 @@ interface Resumen { repuestos: ItemRep[] | null; herramientas: ItemHer[] | null;
 interface Solicitud { id: number; codigo: string; tipo: string; itemId: number; item?: string; itemNombre?: string; cantidad: number; ordenId?: number | null; orden?: string | null; equipo?: string | null; motivo: string; solicitanteId: string; solicitanteNombre: string; estado: string; creada: string; vigencia?: string | null; revisadaPor?: string | null; notaRevision: string; entregadaEn?: string | null; usada: number; devuelta: number; incompatible: boolean }
 interface Entrada { id: number; evento: string; detalle: string; cantidad?: number | null; stockAntes?: number | null; stockDespues?: number | null; orden?: string | null; solicitud?: string | null; porNombre: string; fecha: string }
 interface Turno { id: number; turno: string; fecha: string; entregaNombre: string; recibeNombre?: string | null; recibidaEn?: string | null; pendientes: string; observaciones: string; estado: string }
-type Pestana = "solicitudes" | "repuestos" | "herramientas" | "turno";
+type Pestana = "solicitudes" | "repuestos" | "herramientas" | "consumo" | "turno";
 
 const ESTADO_ITEM: Record<string, { t: string; tono: "ok" | "aviso" | "peligro" | "info" | "neutro" | "mant" }> = {
   disponible: { t: "Disponible", tono: "ok" }, bajo_minimo: { t: "Bajo mínimo", tono: "aviso" }, reservado: { t: "Todo reservado", tono: "info" }, agotado: { t: "Agotado", tono: "peligro" },
@@ -57,7 +58,7 @@ export function Panol() {
   const lista = sols.data ?? [];
   const PESTANAS: [Pestana, string, number | undefined, boolean][] = [
     ["solicitudes", gestor ? "Solicitudes y reservas" : "Mis solicitudes", lista.length || undefined, true], ["repuestos", "Repuestos", ind?.criticosBajoMinimo || undefined, !!res.data?.repuestos],
-    ["herramientas", "Herramientas", ind?.herramientasFuera || undefined, !!res.data?.herramientas], ["turno", "Entrega de turno", undefined, gestor],
+    ["herramientas", "Herramientas", ind?.herramientasFuera || undefined, !!res.data?.herramientas], ["consumo", "Consumo por equipo", undefined, !!res.data?.repuestos], ["turno", "Entrega de turno", undefined, gestor],
   ];
   return (
     <div className="grid gap-4">
@@ -147,6 +148,7 @@ export function Panol() {
                 })}</tbody>
               </table>
             )}
+            {tab === "consumo" && <ConsumoPorEquipo />}
             {tab === "turno" && <EntregaTurno />}
           </div>
         )}

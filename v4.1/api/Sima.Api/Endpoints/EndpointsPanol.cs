@@ -57,6 +57,41 @@ public static class EndpointsPanol
             });
         });
 
+        // ------------------------------------------------------------------------------------ consumo y costo por equipo (HU3 · PBI-09)
+        // Lo retirado para una OT menos lo devuelto, agrupado por la máquina de la orden, con el costo unitario vigente del
+        // repuesto. Fechas locales inclusivas (por defecto, el mes en curso). Reemplaza la consolidación manual del cierre.
+        g.MapGet("/consumo", async (DateOnly? desde, DateOnly? hasta, ClaimsPrincipal u, SimaDb db) =>
+        {
+            var s = u.S();
+            if (!s.Tiene("repuestos.ver")) return Ayudas.Sin();
+            var hoy = Reloj.Hoy();
+            var d = desde ?? new DateOnly(hoy.Year, hoy.Month, 1);
+            var h = hasta ?? hoy;
+            if (h < d) return Ayudas.Error("La fecha final es anterior a la inicial.");
+            if (h.DayNumber - d.DayNumber > 366) return Ayudas.Error("Consulte como máximo un año.");
+            var ini = Calendario.AUtc(d.ToDateTime(TimeOnly.MinValue));
+            var fin = Calendario.AUtc(h.AddDays(1).ToDateTime(TimeOnly.MinValue));
+            var movs = await db.MovimientosRepuesto.AsNoTracking().Where(m => m.OrdenId != null && m.Fecha >= ini && m.Fecha < fin).ToListAsync();
+            var ordenes = movs.Select(m => m.OrdenId!.Value).Distinct().ToList();
+            var otEquipo = await db.Ordenes.AsNoTracking().Where(o => ordenes.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.EquipoId);
+            var equipos = await db.Equipos.AsNoTracking().ToDictionaryAsync(e => e.Id, e => new { e.Codigo, e.Nombre });
+            var repuestos = await db.Repuestos.AsNoTracking().ToDictionaryAsync(r => r.Id);
+            var filas = movs.Where(m => otEquipo.ContainsKey(m.OrdenId!.Value))
+                .GroupBy(m => otEquipo[m.OrdenId!.Value])
+                .Select(ge =>
+                {
+                    var detalle = ge.GroupBy(m => m.RepuestoId).Select(gr =>
+                    {
+                        var r = repuestos[gr.Key];
+                        var cantidad = -gr.Sum(m => m.Cantidad);                  // retiros negativos, devoluciones positivas
+                        return new { r.Id, r.Codigo, r.Nombre, cantidad, costoUnitario = r.CostoUnitario, costo = (long)cantidad * r.CostoUnitario, ordenes = gr.Select(m => m.OrdenId!.Value).Distinct().Count() };
+                    }).Where(x => x.cantidad != 0).OrderByDescending(x => x.costo).ToList();
+                    return new { equipo = equipos[ge.Key].Codigo, nombre = equipos[ge.Key].Nombre, ordenes = ge.Select(m => m.OrdenId!.Value).Distinct().Count(), unidades = detalle.Sum(x => x.cantidad), costo = detalle.Sum(x => x.costo), repuestos = detalle };
+                })
+                .Where(x => x.repuestos.Count > 0).OrderByDescending(x => x.costo).ToList();
+            return Results.Ok(new { desde = d, hasta = h, moneda = "CLP", total = filas.Sum(x => x.costo), unidades = filas.Sum(x => x.unidades), equipos = filas });
+        });
+
         // ------------------------------------------------------------------------------------ solicitudes y reservas
         g.MapGet("/solicitudes", async (string? estado, bool? mias, ClaimsPrincipal u, SimaDb db) =>
         {
